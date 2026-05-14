@@ -11,7 +11,7 @@
     "pnpm": "10.32.1"
   },
   "scripts": {
-    "build": "NODE_OPTIONS=--max_old_space_size=1024 prisma generate && nest build",
+    "build": "nest build",
     "db:generate": "prisma generate",
     "db:format": "prisma format",
     "db:migrate:deploy": "prisma migrate deploy",
