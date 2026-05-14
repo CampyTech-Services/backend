@@ -68,7 +68,7 @@ jobs:
         username: ${{ secrets.DROPLET_USER }}
         port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
         key: ${{ secrets.DROPLET_SSH_KEY }}
-        script: mkdir -p ${{ secrets.REMOTE_APP_PATH }}/dist ${{ secrets.REMOTE_APP_PATH }}/prisma
+        script: mkdir -p ${{ secrets.REMOTE_APP_PATH }}/dist ${{ secrets.REMOTE_APP_PATH }}/src/prisma
 
     - name: Copy dist to droplet
       uses: appleboy/scp-action@v0.1.7
