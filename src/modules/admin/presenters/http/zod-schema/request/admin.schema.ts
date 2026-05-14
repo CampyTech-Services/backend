@@ -4,6 +4,7 @@ const emailSchema = z.string().trim().email();
 const passwordSchema = z.string().min(8);
 const nonEmptyString = z.string().trim().min(1);
 const optionalString = z.string().trim().optional();
+const adminRoleSchema = z.enum(['SUPER_ADMIN', 'EDITOR', 'AUTHOR', 'FINANCE_MANAGER']);
 
 export const createAdminSchema = z.object({
   name: nonEmptyString,
@@ -11,7 +12,7 @@ export const createAdminSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   shortBio: optionalString,
-  role: nonEmptyString,
+  role: adminRoleSchema.default('EDITOR'),
   profilePicture: optionalString,
 });
 
@@ -21,7 +22,7 @@ export const updateAdminSchema = z
     displayName: nonEmptyString.optional(),
     email: emailSchema.optional(),
     shortBio: optionalString,
-    role: nonEmptyString.optional(),
+    role: adminRoleSchema.optional(),
     profilePicture: optionalString,
   })
   .refine((value) => Object.keys(value).length > 0, {

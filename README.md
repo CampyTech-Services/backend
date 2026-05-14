@@ -68,14 +68,33 @@ The `category` feature is implemented with a clear domain-driven design:
 
 ```bash
 pnpm install
+cp .env.example .env
 pnpm run start:dev
 ```
 
 ### Schema migration
 
 ```bash
-pnpm run prisma:migrate
-pnpm run prisma:studio
+pnpm run db:migrate:dev
+pnpm run db:studio
+```
+
+### DigitalOcean deployment
+
+This project includes a production `Dockerfile`, `.dockerignore`, `.env.example`, a `/health` endpoint, and a DigitalOcean App Platform spec template at `.do/app.yaml.example`.
+
+It also supports DigitalOcean Droplet deployment with Docker Compose and GitHub Actions CI/CD.
+
+- `docker-compose.prod.yml` is added for easy Droplet deployment.
+- `.github/workflows/deploy.yml` builds, tests, and deploys from `main`.
+- `scripts/deploy-droplet.sh` runs the container update on the Droplet.
+
+Deployment notes are in [`docs/digitalocean-deployment.md`](docs/digitalocean-deployment.md).
+
+For production migrations, use:
+
+```bash
+pnpm run db:migrate:deploy
 ```
 
 ### Tests

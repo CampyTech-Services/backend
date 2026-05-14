@@ -1,0 +1,99 @@
+name: campytech-backend
+region: nyc
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+
+envs:
+  - key: NODE_ENV
+    scope: RUN_TIME
+    type: GENERAL
+    value: production
+  - key: PORT
+    scope: RUN_TIME
+    type: GENERAL
+    value: "3000"
+  - key: DATABASE_URL
+    scope: RUN_TIME
+    type: SECRET
+    value: ${campytech-db.DATABASE_PRIVATE_URL}
+  - key: REDIS_URL
+    scope: RUN_TIME
+    type: SECRET
+    value: ${campytech-redis.REDIS_URL}
+  - key: JWT_SECRET
+    scope: RUN_TIME
+    type: SECRET
+    value: replace-with-a-long-random-secret
+  - key: JWT_EXPIRES_IN
+    scope: RUN_TIME
+    type: GENERAL
+    value: 1h
+  - key: TOKEN_TTL
+    scope: RUN_TIME
+    type: GENERAL
+    value: "1800"
+
+services:
+  - name: api
+    github:
+      repo: your-github-user/your-repo
+      branch: main
+      deploy_on_push: true
+    source_dir: /
+    dockerfile_path: Dockerfile
+    http_port: 3000
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      initial_delay_seconds: 30
+      period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 5
+      http_path: /health
+      port: 3000
+    liveness_health_check:
+      initial_delay_seconds: 60
+      period_seconds: 30
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 5
+      http_path: /health
+      port: 3000
+
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: your-github-user/your-repo
+      branch: main
+      deploy_on_push: true
+    source_dir: /
+    dockerfile_path: Dockerfile
+    run_command: pnpm run db:migrate:deploy
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+
+databases:
+  - name: campytech-db
+    engine: PG
+    version: "16"
+    production: true
+    cluster_name: campytech-db
+    db_name: campytech
+    db_user: campytech
+  - name: campytech-redis
+    engine: REDIS
+    version: "7"
+    production: true
+    cluster_name: campytech-redis
+
+ingress:
+  rules:
+    - component:
+        name: api
+      match:
+        path:
+          prefix: /

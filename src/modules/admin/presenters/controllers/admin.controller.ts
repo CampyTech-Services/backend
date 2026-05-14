@@ -1,10 +1,11 @@
-import { Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, ForbiddenException, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import { PaginationResult } from '@/common/types';
 import { AdminInboundPortService } from '@mod/admin/application/ports/inbound';
 import { ChangePasswordDto, CreateAdminDto, UpdateAdminDto, UpdateAdminStatusDto, UpdateAdminVerificationDto } from '@mod/admin/application/dto';
-import { Admin } from '@mod/admin/domain';
+import { Admin, isSuperAdmin } from '@mod/admin/domain';
 import { changePasswordSchema, createAdminSchema, updateAdminSchema, updateAdminStatusSchema, updateAdminVerificationSchema } from '../http/zod-schema/request';
+import { AdminAuthGuard } from '@/modules/auth/guards';
 
 export interface AdminPublicResponse {
   id: string;
@@ -21,16 +22,30 @@ export interface AdminPublicResponse {
 }
 
 @Controller('admin')
+@UseGuards(AdminAuthGuard)
 export class AdminController {
   constructor(private readonly adminService: AdminInboundPortService) {}
 
   @Post()
-  async create(@Body(new ZodValidationPipe(createAdminSchema)) createAdminDto: CreateAdminDto): Promise<AdminPublicResponse> {
+  async create(@Body(new ZodValidationPipe(createAdminSchema)) createAdminDto: CreateAdminDto, @Req() req: any): Promise<AdminPublicResponse> {
+    this.assertSuperAdmin(req?.admin);
     const admin = await this.adminService.create(createAdminDto);
     return this.toPublic(admin);
   }
+
+  @Get('me')
+  async me(@Req() req: any): Promise<AdminPublicResponse> {
+    const admin = await this.adminService.findById(req?.admin?.id);
+    if (!admin) {
+      throw new ForbiddenException('Admin account is unavailable');
+    }
+
+    return this.toPublic(admin);
+  }
+
   @Get()
-  async findAll(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number): Promise<PaginationResult<AdminPublicResponse>> {
+  async findAll(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number, @Req() req: any): Promise<PaginationResult<AdminPublicResponse>> {
+    this.assertSuperAdmin(req?.admin);
     const result = await this.adminService.findAll(page, limit);
     return {
       ...result,
@@ -38,33 +53,52 @@ export class AdminController {
     };
   }
 
-  @Get(':id')
-  async findById(@Param('id') id: string): Promise<AdminPublicResponse | null> {
-    const admin = await this.adminService.findById(id);
-    return admin ? this.toPublic(admin) : null;
-  }
+  // @Get(':id')
+  // async findById(@Param('id') id: string, @Req() req: any): Promise<AdminPublicResponse | null> {
+  //   this.assertSelfOrSuperAdmin(req?.admin, id);
+  //   const admin = await this.adminService.findById(id);
+  //   return admin ? this.toPublic(admin) : null;
+  // }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body(new ZodValidationPipe(updateAdminSchema)) updateAdminDto: UpdateAdminDto): Promise<AdminPublicResponse> {
+  async update(@Param('id') id: string, @Body(new ZodValidationPipe(updateAdminSchema)) updateAdminDto: UpdateAdminDto, @Req() req: any): Promise<AdminPublicResponse> {
+    this.assertSuperAdmin(req?.admin);
     const admin = await this.adminService.update(id, updateAdminDto);
     return this.toPublic(admin);
   }
 
   @Put(':id/status')
-  async updateStatus(@Param('id') id: string, @Body(new ZodValidationPipe(updateAdminStatusSchema)) updateAdminStatusDto: UpdateAdminStatusDto): Promise<AdminPublicResponse> {
+  async updateStatus(@Param('id') id: string, @Body(new ZodValidationPipe(updateAdminStatusSchema)) updateAdminStatusDto: UpdateAdminStatusDto, @Req() req: any): Promise<AdminPublicResponse> {
+    this.assertSuperAdmin(req?.admin);
     const admin = await this.adminService.updateStatus(id, updateAdminStatusDto);
     return this.toPublic(admin);
   }
 
   @Put(':id/verify')
-  async updateVerification(@Param('id') id: string, @Body(new ZodValidationPipe(updateAdminVerificationSchema)) updateAdminVerificationDto: UpdateAdminVerificationDto): Promise<AdminPublicResponse> {
+  async updateVerification(@Param('id') id: string, @Body(new ZodValidationPipe(updateAdminVerificationSchema)) updateAdminVerificationDto: UpdateAdminVerificationDto, @Req() req: any): Promise<AdminPublicResponse> {
+    this.assertSuperAdmin(req?.admin);
     const admin = await this.adminService.updateVerification(id, updateAdminVerificationDto);
     return this.toPublic(admin);
   }
 
   @Put(':id/password')
-  changePassword(@Param('id') id: string, @Body(new ZodValidationPipe(changePasswordSchema)) changePasswordDto: ChangePasswordDto): Promise<boolean> {
+  changePassword(@Param('id') id: string, @Body(new ZodValidationPipe(changePasswordSchema)) changePasswordDto: ChangePasswordDto, @Req() req: any): Promise<boolean> {
+    this.assertSelfOrSuperAdmin(req?.admin, id);
     return this.adminService.changePassword(id, changePasswordDto);
+  }
+
+  private assertSuperAdmin(admin?: { role?: string }): void {
+    if (!isSuperAdmin(admin?.role)) {
+      throw new ForbiddenException('Only a super admin can manage team roles');
+    }
+  }
+
+  private assertSelfOrSuperAdmin(admin: { id?: string; role?: string } | undefined, targetAdminId: string): void {
+    if (admin?.id === targetAdminId || isSuperAdmin(admin?.role)) {
+      return;
+    }
+
+    throw new ForbiddenException('You can only access your own admin account');
   }
 
   private toPublic(admin: Admin): AdminPublicResponse {

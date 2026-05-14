@@ -4,11 +4,19 @@ import { BlogInboundPortService } from '@mod/blog/application/ports/inbound/blog
 import { Blog } from '@mod/blog/domain/entities';
 import { CreateBlogDto, UpdateBlogDto } from '@mod/blog/application/dto';
 import { PaginationResult } from '@/common/types';
+import { AdminAuthGuard } from '@/modules/auth/guards';
 
 describe('BlogController', () => {
   let controller: AdminBlogController;
   let mockService: jest.Mocked<BlogInboundPortService>;
   const sampleContent = { type: 'doc', content: [{ type: 'paragraph', text: 'Hello world' }] };
+  const adminRequest = {
+    admin: {
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      role: 'SUPER_ADMIN',
+      isVerified: true,
+    },
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -27,7 +35,10 @@ describe('BlogController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(AdminAuthGuard)
+      .useValue({ canActivate: jest.fn(() => true) })
+      .compile();
 
     controller = module.get<AdminBlogController>(AdminBlogController);
     mockService = module.get(BlogInboundPortService);
@@ -50,7 +61,7 @@ describe('BlogController', () => {
       const blog = new Blog(createBlogDto);
       mockService.create.mockResolvedValue(blog);
 
-      const result = await controller.create(createBlogDto);
+      const result = await controller.create(createBlogDto, adminRequest);
 
       expect(mockService.create).toHaveBeenCalledWith(createBlogDto);
       expect(result).toEqual(blog);
@@ -112,7 +123,7 @@ describe('BlogController', () => {
       const blog = new Blog({ title: 'Updated', slug: 'test', featuredImage: 'img', content: sampleContent, categoryId: 'cat', authorId: 'auth' });
       mockService.update.mockResolvedValue(blog);
 
-      const result = await controller.update('id', updateBlogDto);
+      const result = await controller.update('id', updateBlogDto, adminRequest);
 
       expect(mockService.update).toHaveBeenCalledWith('id', updateBlogDto);
       expect(result).toEqual(blog);
@@ -123,7 +134,7 @@ describe('BlogController', () => {
     it('should delete a blog', async () => {
       mockService.delete.mockResolvedValue(true);
 
-      const result = await controller.delete('id');
+      const result = await controller.delete('id', adminRequest);
 
       expect(mockService.delete).toHaveBeenCalledWith('id');
       expect(result).toBe(true);

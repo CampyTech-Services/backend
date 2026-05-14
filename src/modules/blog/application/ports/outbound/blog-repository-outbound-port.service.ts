@@ -1,6 +1,14 @@
 import { Blog } from '@mod/blog/domain';
 import { PaginationResult } from '@/common/types';
 
+export interface BlogSearchParams {
+  query?: string;
+  categoryId?: string;
+  categorySlug?: string;
+  page?: number;
+  limit?: number;
+}
+
 /**
  * Outbound port for blog persistence.
  *
@@ -36,6 +44,11 @@ export abstract class BlogRepositoryOutputPortService {
    * @returns Promise resolving with pagination result
    */
   abstract findPublished(page?: number, limit?: number): Promise<PaginationResult<Blog>>;
+
+  /**
+   * Search published blogs for public consumption.
+   */
+  abstract searchPublished(params: BlogSearchParams): Promise<PaginationResult<Blog>>;
 
   /**
    * Find a blog by slug.

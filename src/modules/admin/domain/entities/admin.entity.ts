@@ -1,3 +1,5 @@
+import { normalizeAdminRole } from '../admin-role.constants';
+
 export class Admin {
   id!: string;
   name!: string;
@@ -18,7 +20,7 @@ export class Admin {
     this.displayName = Admin.requireText(data.displayName, 'displayName');
     this.email = Admin.normalizeEmail(data.email);
     this.password = Admin.requireText(data.password, 'password');
-    this.role = Admin.requireText(data.role, 'role');
+    this.role = normalizeAdminRole(data.role);
     this.shortBio = data.shortBio?.trim() || undefined;
     this.profilePicture = data.profilePicture?.trim() || undefined;
     this.isVerified = data.isVerified ?? false;
@@ -34,7 +36,7 @@ export class Admin {
     if (data.displayName !== undefined) this.displayName = Admin.requireText(data.displayName, 'displayName');
     if (data.email !== undefined) this.email = Admin.normalizeEmail(data.email);
     if (data.shortBio !== undefined) this.shortBio = data.shortBio?.trim() || undefined;
-    if (data.role !== undefined) this.role = Admin.requireText(data.role, 'role');
+    if (data.role !== undefined) this.role = normalizeAdminRole(data.role);
     if (data.profilePicture !== undefined) this.profilePicture = data.profilePicture?.trim() || undefined;
   }
 

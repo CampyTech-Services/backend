@@ -12,6 +12,23 @@ export class PublicBlogController {
     return this.blogService.findPublished(page, limit);
   }
 
+  @Get('search')
+  search(
+    @Query('q') query = '',
+    @Query('categoryId') categoryId?: string,
+    @Query('categorySlug') categorySlug?: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit?: number,
+  ): Promise<PaginationResult<Blog>> {
+    return this.blogService.searchPublished({
+      query,
+      categoryId,
+      categorySlug,
+      page,
+      limit,
+    });
+  }
+
   @Get('slug/:slug')
   findBySlug(@Param('slug') slug: string): Promise<Blog | null> {
     return this.blogService.findPublishedBySlug(slug);

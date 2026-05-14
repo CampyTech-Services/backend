@@ -52,7 +52,9 @@ export class TokenService implements AbstractTokenService {
   }
 
   async signToken(payload: Record<string, unknown>): Promise<TokenSignResult> {
-    const expiresIn = Number(this.configService.get<string>('tokenTTL')) || TOKEN_MODULE_CONFIG.DEFAULT_JWT_EXPIRY_SECONDS;
+    const expiresIn =
+      Number(this.configService.get<string>('TOKEN_TTL') || this.configService.get<string>('tokenTTL')) ||
+      TOKEN_MODULE_CONFIG.DEFAULT_JWT_EXPIRY_SECONDS;
     const token = await this.jwtService.signAsync(payload, { expiresIn });
     return { token, expiresIn };
   }

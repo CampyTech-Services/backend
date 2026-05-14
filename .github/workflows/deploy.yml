@@ -1,0 +1,61 @@
+name: CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test and Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Enable Corepack and install dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      - name: Build the app
+        run: pnpm run build
+
+      - name: Run tests
+        run: pnpm run test
+
+  deploy:
+    name: Deploy to DigitalOcean Droplet
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy to Droplet via SSH
+        uses: appleboy/ssh-action@v0.1.7
+        with:
+          host: ${{ secrets.DROPLET_HOST }}
+          username: ${{ secrets.DROPLET_USER }}
+          port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+          key: ${{ secrets.DROPLET_SSH_KEY }}
+          script: |
+            set -e
+            mkdir -p "${{ secrets.REMOTE_APP_PATH }}"
+            cd "${{ secrets.REMOTE_APP_PATH }}"
+            if [ -d .git ]; then
+              git fetch --all --prune
+              git reset --hard origin/main
+              git clean -fdx
+            else
+              git clone --branch main "https://x-access-token:${{ secrets.GITHUB_REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git" .
+            fi
+            bash scripts/deploy-droplet.sh

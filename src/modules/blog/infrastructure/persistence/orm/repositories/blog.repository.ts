@@ -2,7 +2,7 @@ import { Prisma } from '@/prisma/generated/prisma/client.js';
 import { PrismaService } from '@/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Blog, BlogContent } from '@mod/blog/domain';
-import { BlogRepositoryOutputPortService } from '@mod/blog/application/ports/outbound/blog-repository-outbound-port.service';
+import { BlogRepositoryOutputPortService, BlogSearchParams } from '@mod/blog/application/ports/outbound/blog-repository-outbound-port.service';
 import { PaginationResult } from '@/common/types';
 
 const blogSelect = {
@@ -13,7 +13,17 @@ const blogSelect = {
   excerpt: true,
   status: true,
   content: false,
+  publishedAt: true,
+  sourceUrl: true,
+  sourceName: true,
   categoryId: true,
+  category: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+    },
+  },
   authorId: true,
   createdAt: true,
   updatedAt: true,
@@ -28,10 +38,17 @@ const blogSelect = {
     select: {
       id: true,
       name: true,
-      email: true,
+      displayName: true,
     },
   },
 } as const;
+
+function getPublicPublishedWhere(): Prisma.BlogWhereInput {
+  return {
+    status: 'PUBLISHED',
+    OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }],
+  };
+}
 
 /**
  * Adapter repository for blog outbound port using Prisma.
@@ -50,6 +67,9 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
         content: blog.content as Prisma.InputJsonValue,
         excerpt: blog.excerpt,
         status: blog.status,
+        publishedAt: blog.publishedAt,
+        sourceUrl: blog.sourceUrl,
+        sourceName: blog.sourceName,
         categoryId: blog.categoryId,
         authorId: blog.authorId,
         tags: blog.tagIds.length ? { connect: blog.tagIds.map((tagId) => ({ id: tagId })) } : undefined,
@@ -72,7 +92,7 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
       this.prisma.blog.findMany({
         skip,
         take: limit,
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
         select: { ...blogSelect, content: true },
       }),
       this.prisma.blog.count(),
@@ -87,8 +107,66 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
 
   async findPublished(page = 1, limit = 10): Promise<PaginationResult<Blog>> {
     const skip = (page - 1) * limit;
-    const where = { status: 'PUBLISHED' as const };
-    const [items, total] = await Promise.all([this.prisma.blog.findMany({ where, skip, take: limit, select: blogSelect }), this.prisma.blog.count({ where })]);
+    const where = getPublicPublishedWhere();
+    const [items, total] = await Promise.all([
+      this.prisma.blog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+        select: blogSelect,
+      }),
+      this.prisma.blog.count({ where }),
+    ]);
+
+    return {
+      items: items.map((item) => this.toDomain(item)),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  async searchPublished(params: BlogSearchParams): Promise<PaginationResult<Blog>> {
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 10;
+    const skip = (page - 1) * limit;
+    const query = params.query?.trim();
+    const andFilters: Prisma.BlogWhereInput[] = [getPublicPublishedWhere()];
+
+    if (params.categoryId) {
+      andFilters.push({ categoryId: params.categoryId });
+    } else if (params.categorySlug && params.categorySlug !== 'all') {
+      andFilters.push({ category: { slug: params.categorySlug } });
+    }
+
+    if (query) {
+      andFilters.push({
+        OR: [
+          { title: { contains: query, mode: 'insensitive' } },
+          { slug: { contains: query, mode: 'insensitive' } },
+          { excerpt: { contains: query, mode: 'insensitive' } },
+          { category: { name: { contains: query, mode: 'insensitive' } } },
+          { category: { slug: { contains: query, mode: 'insensitive' } } },
+          { tags: { some: { name: { contains: query, mode: 'insensitive' } } } },
+          { tags: { some: { slug: { contains: query, mode: 'insensitive' } } } },
+          { author: { name: { contains: query, mode: 'insensitive' } } },
+          { author: { displayName: { contains: query, mode: 'insensitive' } } },
+        ],
+      });
+    }
+
+    const where = { AND: andFilters };
+    const [items, total] = await Promise.all([
+      this.prisma.blog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+        select: blogSelect,
+      }),
+      this.prisma.blog.count({ where }),
+    ]);
 
     return {
       items: items.map((item) => this.toDomain(item)),
@@ -104,7 +182,15 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
   }
 
   async findPublishedBySlug(slug: string): Promise<Blog | null> {
-    const blog = await this.prisma.blog.findFirst({ where: { slug, status: 'PUBLISHED' }, select: { ...blogSelect, content: true, authorId: false, author: { select: { displayName: true } } } });
+    const blog = await this.prisma.blog.findFirst({
+      where: { slug, ...getPublicPublishedWhere() },
+      select: {
+        ...blogSelect,
+        content: true,
+        authorId: false,
+        author: { select: { id: true, name: true, displayName: true } },
+      },
+    });
     return blog ? this.toDomain(blog) : null;
   }
 
@@ -115,8 +201,8 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
 
   async findPublishedByCategoryId(categoryId: string): Promise<Blog[]> {
     const blogs = await this.prisma.blog.findMany({
-      where: { categoryId, status: 'PUBLISHED' },
-      include: { tags: true },
+      where: { categoryId, ...getPublicPublishedWhere() },
+      select: { ...blogSelect, content: true },
     });
     return blogs.map((blog) => this.toDomain(blog));
   }
@@ -131,6 +217,9 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
         content: blog.content as Prisma.InputJsonValue,
         excerpt: blog.excerpt,
         status: blog.status,
+        publishedAt: blog.publishedAt,
+        sourceUrl: blog.sourceUrl,
+        sourceName: blog.sourceName,
         categoryId: blog.categoryId,
         authorId: blog.authorId,
         tags: blog.tagIds ? { set: blog.tagIds.map((tagId) => ({ id: tagId })) } : undefined,
@@ -154,9 +243,13 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
     content?: BlogContent;
     excerpt: string | null;
     status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    publishedAt?: Date | null;
+    sourceUrl?: string | null;
+    sourceName?: string | null;
     categoryId: string;
     authorId?: string;
-    tags?: Array<{ id: string }>;
+    tags?: Array<{ id: string; name?: string; slug?: string }>;
+    category?: Record<string, string>;
     createdAt: Date;
     updatedAt: Date;
     author?: Record<string, string>;
@@ -169,9 +262,14 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
       content: blog.content,
       excerpt: blog.excerpt ?? undefined,
       status: blog.status,
+      publishedAt: blog.publishedAt ?? undefined,
+      sourceUrl: blog.sourceUrl ?? undefined,
+      sourceName: blog.sourceName ?? undefined,
       categoryId: blog.categoryId,
       authorId: blog.authorId,
       author: blog.author,
+      category: blog.category,
+      tags: blog.tags,
       tagIds: blog.tags?.map((tag) => tag.id) ?? [],
       createdAt: blog.createdAt,
       updatedAt: blog.updatedAt,

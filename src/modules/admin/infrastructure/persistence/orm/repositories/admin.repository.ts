@@ -28,6 +28,7 @@ export class AdminRepositoryAdapter implements AdminRepositoryOutboundPortServic
   }
 
   async findById(id: string): Promise<Admin | null> {
+    console.log("findById: ", id);
     const admin = await this.prisma.admin.findUnique({ where: { id } });
     return admin ? this.toDomain(admin) : null;
   }

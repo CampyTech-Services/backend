@@ -12,6 +12,11 @@ import { APP_FILTER } from '@nestjs/core';
 import { SentryGlobalFilter } from '@sentry/nestjs/setup';
 import { LoggerModule } from './common/logger';
 import { AdminModule } from './modules/admin/admin.module';
+import { FinanceModule } from './modules/finance/finance.module';
+import { HealthController } from './health.controller';
+import { ScraperModule } from './modules/scraper/scraper.module';
+import { FeedbackModule } from './modules/feedback/feedback.module';
+import { CourseModule } from './modules/course/course.module';
 
 @Module({
   imports: [
@@ -30,7 +35,12 @@ import { AdminModule } from './modules/admin/admin.module';
       }),
     }),
     AdminModule,
+    FinanceModule,
+    ScraperModule,
+    FeedbackModule,
+    CourseModule,
   ],
+  controllers: [HealthController],
   providers: [
     {
       provide: APP_FILTER,

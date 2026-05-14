@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Blog } from '../../domain';
 import { CreateBlogDto, UpdateBlogDto } from '../dto';
-import { BlogRepositoryOutputPortService } from '../ports/outbound';
+import { BlogRepositoryOutputPortService, BlogSearchParams } from '../ports/outbound';
 import { BlogInboundPortService } from '../ports/inbound/blog-inbound-port.service';
 import { LoggerService } from '@/common/logger';
 import { PaginationResult } from '@/common/types';
@@ -17,6 +17,7 @@ export class BlogService implements BlogInboundPortService {
 
   async create(createBlogDto: CreateBlogDto): Promise<Blog> {
     const normalizedSlug = Blog.normalizeSlug(createBlogDto.slug);
+    const status = createBlogDto.status ?? 'DRAFT';
     this.logger.log(`Creating blog: ${normalizedSlug}`);
 
     if (await this.blogRepository.findBySlug(normalizedSlug)) {
@@ -25,7 +26,12 @@ export class BlogService implements BlogInboundPortService {
 
     await this.assertRelations(createBlogDto.categoryId, createBlogDto.authorId, createBlogDto.tagIds);
 
-    const blog = new Blog({ ...createBlogDto, slug: normalizedSlug, status: createBlogDto.status ?? 'DRAFT' });
+    const blog = new Blog({
+      ...createBlogDto,
+      slug: normalizedSlug,
+      status,
+      publishedAt: this.resolvePublishedAt(createBlogDto.publishedAt, status),
+    });
     return this.blogRepository.create(blog);
   }
 
@@ -47,6 +53,21 @@ export class BlogService implements BlogInboundPortService {
     }
 
     return this.blogRepository.findPublished(page, limit);
+  }
+
+  async searchPublished(params: BlogSearchParams): Promise<PaginationResult<Blog>> {
+    const page = Number(params.page ?? 1);
+    const limit = Number(params.limit ?? 10);
+
+    if (!Number.isInteger(page) || !Number.isInteger(limit) || page < 1 || limit < 1) {
+      throw new BadRequestException('Page and limit must be positive integers');
+    }
+
+    return this.blogRepository.searchPublished({
+      ...params,
+      page,
+      limit,
+    });
   }
 
   async findBySlug(slug: string): Promise<Blog | null> {
@@ -81,8 +102,13 @@ export class BlogService implements BlogInboundPortService {
 
     await this.assertRelations(updateBlogDto.categoryId ?? existingBlog.categoryId, updateBlogDto.authorId ?? existingBlog.authorId, updateBlogDto.tagIds ?? existingBlog.tagIds);
 
+    const nextStatus = updateBlogDto.status ?? existingBlog.status;
     const blog = new Blog(existingBlog);
-    blog.update({ ...updateBlogDto, slug: nextSlug });
+    blog.update({
+      ...updateBlogDto,
+      slug: nextSlug,
+      publishedAt: this.resolvePublishedAt(updateBlogDto.publishedAt ?? existingBlog.publishedAt, nextStatus),
+    });
     return this.blogRepository.update(id, blog);
   }
 
@@ -113,5 +139,19 @@ export class BlogService implements BlogInboundPortService {
         throw new BadRequestException('One or more tagIds do not exist');
       }
     }
+  }
+
+  private resolvePublishedAt(publishedAt: Date | string | undefined, status: Blog['status']): Date | undefined {
+    if (publishedAt) {
+      const date = publishedAt instanceof Date ? publishedAt : new Date(publishedAt);
+
+      if (Number.isNaN(date.getTime())) {
+        throw new BadRequestException('publishedAt must be a valid date');
+      }
+
+      return date;
+    }
+
+    return status === 'PUBLISHED' ? new Date() : undefined;
   }
 }

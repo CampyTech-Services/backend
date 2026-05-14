@@ -18,6 +18,60 @@ enum BlogStatus {
   ARCHIVED
 }
 
+enum FinanceEntryType {
+  INCOME
+  EXPENSE
+}
+
+enum FinanceEntryStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum FinanceEntryGroup {
+  REVENUE
+  SAVINGS
+  LOANS
+  PARTNERSHIP_DEALS
+  STOCKS
+  REAL_ESTATE
+  DIVIDENDS
+  OPERATIONS
+  TAX
+  PAYROLL
+  OTHER
+}
+
+enum FeedbackStatus {
+  NEW
+  UNDER_REVIEW
+  PLANNED
+  IN_PROGRESS
+  SHIPPED
+  DECLINED
+}
+
+enum FeedbackPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ALL_LEVELS
+}
+
 model Blog {
   id            String  @id @default(uuid()) @db.Uuid
   title         String
@@ -27,6 +81,9 @@ model Blog {
   excerpt       String? @db.Text
 
   status BlogStatus @default(DRAFT)
+  publishedAt DateTime?
+  sourceUrl   String? @unique
+  sourceName  String?
 
   categoryId String   @db.Uuid
   category   Category @relation(fields: [categoryId], references: [id])
@@ -42,6 +99,7 @@ model Blog {
 
   @@index([categoryId])
   @@index([authorId])
+  @@index([status, publishedAt])
   @@map("blog")
 }
 
@@ -55,12 +113,91 @@ model Admin {
   role           String
   profilePicture String?
   blogs          Blog[]
+  financeEntries FinanceEntry[]
+  courses        Course[]
   isVerified     Boolean  @default(false)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@map("admin")
+}
+
+model FinanceEntry {
+  id          String             @id @default(uuid()) @db.Uuid
+  title       String
+  description String?            @db.Text
+  type        FinanceEntryType
+  group       FinanceEntryGroup  @default(REVENUE)
+  amount      Decimal            @db.Decimal(12, 2)
+  category    String?
+  startupName String?
+  counterparty String?
+  reference   String?
+  receiptUrl  String?
+  receiptFileName String?
+  status      FinanceEntryStatus @default(CONFIRMED)
+  occurredAt  DateTime           @default(now())
+
+  createdById String @db.Uuid
+  createdBy   Admin  @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@index([group])
+  @@index([status])
+  @@index([occurredAt])
+  @@index([createdById])
+  @@map("finance_entry")
+}
+
+model Feedback {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String
+  email       String?
+  title       String
+  message     String           @db.Text
+  useCase     String?          @db.Text
+  category    String?
+  status      FeedbackStatus   @default(NEW)
+  priority    FeedbackPriority @default(MEDIUM)
+  adminNotes  String?          @db.Text
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+  @@map("feedback")
+}
+
+model Course {
+  id               String       @id @default(uuid()) @db.Uuid
+  title            String
+  slug             String       @unique
+  shortDescription String
+  description      String       @db.Text
+  price            Decimal      @db.Decimal(12, 2)
+  currency         String       @default("NGN")
+  level            CourseLevel  @default(BEGINNER)
+  duration         String
+  thumbnailUrl     String?
+  outcomes         Json         @db.Json
+  status           CourseStatus @default(DRAFT)
+  publishedAt      DateTime?
+
+  createdById String @db.Uuid
+  createdBy   Admin  @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([level])
+  @@index([createdById])
+  @@map("course")
 }
 
 model Tag {

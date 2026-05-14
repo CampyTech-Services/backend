@@ -1,6 +1,7 @@
 import { Blog } from '@mod/blog/domain';
 import { CreateBlogDto, UpdateBlogDto } from '../../dto';
 import { PaginationResult } from '@/common/types/pagination.type';
+import { BlogSearchParams } from '../outbound';
 
 /**
  * Inbound port for blog use cases.
@@ -36,6 +37,12 @@ export abstract class BlogInboundPortService {
    * @returns Pagination result containing only published blogs
    */
   abstract findPublished(page?: number, limit?: number): Promise<PaginationResult<Blog>>;
+
+  /**
+   * Search published blogs for public consumption.
+   * @param params Query, category, and pagination filters
+   */
+  abstract searchPublished(params: BlogSearchParams): Promise<PaginationResult<Blog>>;
 
   /**
    * Fetch blog by slug.
