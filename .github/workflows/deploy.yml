@@ -45,87 +45,85 @@ jobs:
         path: dist/
         retention-days: 1
 
-  deploy:
-    name: Deploy to DigitalOcean Droplet
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+deploy:
+  name: Deploy to DigitalOcean Droplet
+  needs: build-and-test
+  runs-on: ubuntu-latest
+  if: github.ref == 'refs/heads/main'
 
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
+  steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-    - name: Download build artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: dist
-        path: dist/
+  - name: Download build artifacts
+    uses: actions/download-artifact@v4
+    with:
+      name: dist
+      path: dist/
 
-    - name: Create app directory on droplet
-      uses: appleboy/ssh-action@v0.1.7
-      with:
-        host: ${{ secrets.DROPLET_HOST }}
-        username: ${{ secrets.DROPLET_USER }}
-        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-        key: ${{ secrets.DROPLET_SSH_KEY }}
-        script: mkdir -p ${{ secrets.REMOTE_APP_PATH }}/dist ${{ secrets.REMOTE_APP_PATH }}/src/prisma
+  - name: Setup SSH
+    run: |
+      mkdir -p ~/.ssh
+      # Decode base64 key — preserves all newlines perfectly
+      echo "${{ secrets.DROPLET_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+      chmod 600 ~/.ssh/deploy_key
+      ssh-keyscan -p ${{ secrets.DROPLET_SSH_PORT || '22' }} ${{ secrets.DROPLET_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+      # Verify key loaded correctly
+      ssh-keygen -l -f ~/.ssh/deploy_key
 
-    - name: Copy dist to droplet
-      uses: appleboy/scp-action@v0.1.7
-      with:
-        host: ${{ secrets.DROPLET_HOST }}
-        username: ${{ secrets.DROPLET_USER }}
-        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-        key: ${{ secrets.DROPLET_SSH_KEY }}
-        source: "dist/"
-        target: ${{ secrets.REMOTE_APP_PATH }}
+  - name: Test SSH connection
+    run: |
+      ssh -i ~/.ssh/deploy_key \
+        -p ${{ secrets.DROPLET_SSH_PORT || '22' }} \
+        -o StrictHostKeyChecking=no \
+        ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
+        "echo SSH connection successful"
 
-    - name: Copy prisma to droplet
-      uses: appleboy/scp-action@v0.1.7
-      with:
-        host: ${{ secrets.DROPLET_HOST }}
-        username: ${{ secrets.DROPLET_USER }}
-        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-        key: ${{ secrets.DROPLET_SSH_KEY }}
-        source: "prisma/"
-        target: ${{ secrets.REMOTE_APP_PATH }}
+  - name: Sync files to droplet
+    run: |
+      APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
+      HOST="${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}"
+      PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
+      SSH="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=no"
 
-    - name: Copy package files to droplet
-      uses: appleboy/scp-action@v0.1.7
-      with:
-        host: ${{ secrets.DROPLET_HOST }}
-        username: ${{ secrets.DROPLET_USER }}
-        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-        key: ${{ secrets.DROPLET_SSH_KEY }}
-        source: "package.json,pnpm-lock.yaml"
-        target: ${{ secrets.REMOTE_APP_PATH }}
+      ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=no \
+        $HOST "mkdir -p ${APP_DIR}/dist ${APP_DIR}/prisma"
 
-    - name: Finalize deployment on droplet
-      uses: appleboy/ssh-action@v0.1.7
-      with:
-        host: ${{ secrets.DROPLET_HOST }}
-        username: ${{ secrets.DROPLET_USER }}
-        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-        key: ${{ secrets.DROPLET_SSH_KEY }}
-        script: |
-          set -e
-          cd ${{ secrets.REMOTE_APP_PATH }}
+      rsync -az --delete -e "$SSH" dist/     $HOST:${APP_DIR}/dist/
+      rsync -az -e "$SSH" package.json pnpm-lock.yaml $HOST:${APP_DIR}/
 
-          echo "Installing production dependencies..."
-          pnpm install --prod --frozen-lockfile
+      if [ -d "prisma" ]; then
+        rsync -az --delete -e "$SSH" prisma/ $HOST:${APP_DIR}/prisma/
+      fi
 
-          echo "Generating Prisma client..."
-          pnpm prisma generate
+  - name: Finalize deployment on droplet
+    run: |
+      APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
+      PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
 
-          echo "Running migrations..."
-          pnpm prisma migrate deploy
+      ssh -i ~/.ssh/deploy_key \
+        -p $PORT \
+        -o StrictHostKeyChecking=no \
+        ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} << 'ENDSSH'
+      set -e
+      cd $APP_DIR
 
-          echo "Restarting with PM2..."
-          if pm2 describe backend > /dev/null 2>&1; then
-            pm2 restart backend
-          else
-            pm2 start dist/src/main.js --name backend
-          fi
+      echo "Installing production dependencies..."
+      pnpm install --prod --frozen-lockfile
 
-          pm2 save
-          echo "Deployment complete"
+      echo "Generating Prisma client..."
+      pnpm prisma generate
+
+      echo "Running migrations..."
+      pnpm prisma migrate deploy
+
+      echo "Restarting with PM2..."
+      if pm2 describe backend > /dev/null 2>&1; then
+        pm2 restart backend
+      else
+        pm2 start dist/src/main.js --name backend
+      fi
+
+      pm2 save
+      echo "Deployment complete"
+      ENDSSH
