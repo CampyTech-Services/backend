@@ -1,16 +1,25 @@
-#!/usr/bin/env bash
-set -euo pipefail
+set -e
 
-# Builds and deploys the current repo on the target droplet.
-# Expected to run from the repository root after the code has been synced.
+echo "Installing dependencies..."
+pnpm install --frozen-lockfile
 
-if [[ ! -f .env ]]; then
-  echo "ERROR: Missing .env file in $(pwd)." >&2
-  echo "Create the file from .env.example or mount your production environment variables." >&2
-  exit 1
+echo "Generating Prisma client..."
+pnpm prisma generate
+
+echo "Running migrations..."
+pnpm prisma migrate deploy
+
+echo "Building app..."
+pnpm build
+
+echo "Restarting app with PM2..."
+
+if pm2 describe backend > /dev/null; then
+  pm2 restart backend
+else
+  pm2 start dist/src/main.js --name backend
 fi
 
-docker compose -f docker-compose.prod.yml pull --ignore-pull-failures || true
-docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+pm2 save
 
-docker compose -f docker-compose.prod.yml run --rm app pnpm run db:migrate:deploy
+echo "Deployment complete"
