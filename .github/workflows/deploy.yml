@@ -65,7 +65,7 @@ jobs:
               git reset --hard origin/main
             else
               echo "Cloning repo..."
-              git clone --branch main https://x-access-token:${{ secrets.GITHUB_REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git .
+              git clone --branch main https://x-access-token:${{ secrets.REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git .
             fi
 
             bash scripts/deploy-droplet.sh
