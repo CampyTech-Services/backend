@@ -1,25 +1,8 @@
+#!/bin/bash
 set -e
 
-echo "Installing dependencies..."
-pnpm install --frozen-lockfile
-
-echo "Generating Prisma client..."
-pnpm prisma generate
-
-echo "Running migrations..."
-pnpm prisma migrate deploy
-
-echo "Building app..."
-pnpm build
-
-echo "Restarting app with PM2..."
-
-if pm2 describe backend > /dev/null; then
-  pm2 restart backend
-else
-  pm2 start dist/src/main.js --name backend
-fi
-
-pm2 save
-
-echo "Deployment complete"
+echo "This script is now only used for manual/emergency deploys."
+echo "Normal deploys go through GitHub Actions which ships pre-built dist/."
+echo ""
+echo "For manual emergency deploy, run from the server:"
+echo "  cd ~/app && pm2 restart backend"

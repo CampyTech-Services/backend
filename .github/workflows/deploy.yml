@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
-    name: Test and Build
+  build-and-test:
+    name: Build and Test
     runs-on: ubuntu-latest
 
     steps:
@@ -31,14 +31,22 @@ jobs:
         run: pnpm prisma generate
 
       - name: Build application
+        # Build on the powerful GitHub runner (4GB+ RAM), NOT on the 512MB droplet
         run: NODE_OPTIONS=--max_old_space_size=4096 pnpm run build
 
       - name: Run tests
         run: pnpm run test
 
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+
   deploy:
     name: Deploy to DigitalOcean Droplet
-    needs: test
+    needs: build-and-test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
 
@@ -46,29 +54,67 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy to Droplet via SSH
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p ${{ secrets.DROPLET_SSH_PORT || '22' }} -H ${{ secrets.DROPLET_HOST }} \
+            >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Sync files to droplet
+        run: |
+          APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
+          SSH_PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
+          SSH_OPTS="-i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=no"
+
+          ssh $SSH_OPTS ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
+            "mkdir -p ${APP_DIR}"
+
+          rsync -az --delete -e "ssh $SSH_OPTS" \
+            dist/ \
+            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/dist/
+
+          rsync -az --delete -e "ssh $SSH_OPTS" \
+            prisma/ \
+            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/prisma/
+
+          rsync -az -e "ssh $SSH_OPTS" \
+            package.json pnpm-lock.yaml \
+            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/
+
+      - name: Finalize deployment on droplet
         uses: appleboy/ssh-action@v0.1.7
         with:
           host: ${{ secrets.DROPLET_HOST }}
           username: ${{ secrets.DROPLET_USER }}
           port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
           key: ${{ secrets.DROPLET_SSH_KEY }}
-
           script: |
             set -e
+            cd "${{ secrets.REMOTE_APP_PATH }}"
 
-            APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
+            echo "Installing production dependencies only..."
+            pnpm install --prod --frozen-lockfile
 
-            mkdir -p "$APP_DIR"
-            cd "$APP_DIR"
+            echo "Generating Prisma client..."
+            pnpm prisma generate
 
-            if [ -d .git ]; then
-              echo "Updating existing repo..."
-              git fetch origin main
-              git reset --hard origin/main
+            echo "Running migrations..."
+            pnpm prisma migrate deploy
+
+            echo "Restarting with PM2..."
+            if pm2 describe backend > /dev/null 2>&1; then
+              pm2 restart backend
             else
-              echo "Cloning repo..."
-              git clone --branch main git@github.com:CampyTech-Services/backend.git .
+              pm2 start dist/src/main.js --name backend
             fi
 
-            bash scripts/deploy-droplet.sh
+            pm2 save
+            echo "Deployment complete"
