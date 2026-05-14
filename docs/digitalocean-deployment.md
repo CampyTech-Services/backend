@@ -80,7 +80,7 @@ Set these secrets in GitHub:
 - `DROPLET_USER`
 - `DROPLET_SSH_PORT` (optional, default `22`)
 - `DROPLET_SSH_KEY`
-- `GITHUB_REPOSITORY_TOKEN`
+- `REPOSITORY_TOKEN`
 - `REMOTE_APP_PATH`
 
 The workflow will:

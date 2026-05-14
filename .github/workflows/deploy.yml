@@ -56,6 +56,6 @@ jobs:
               git reset --hard origin/main
               git clean -fdx
             else
-              git clone --branch main "https://x-access-token:${{ secrets.GITHUB_REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git" .
+              git clone --branch main "https://x-access-token:${{ secrets.REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git" .
             fi
             bash scripts/deploy-droplet.sh
