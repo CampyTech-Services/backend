@@ -10,6 +10,7 @@ jobs:
   test:
     name: Test and Build
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,6 +38,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -48,15 +50,22 @@ jobs:
           username: ${{ secrets.DROPLET_USER }}
           port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
           key: ${{ secrets.DROPLET_SSH_KEY }}
+
           script: |
             set -e
-            mkdir -p "${{ secrets.REMOTE_APP_PATH }}"
-            cd "${{ secrets.REMOTE_APP_PATH }}"
+
+            APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
+
+            mkdir -p "$APP_DIR"
+            cd "$APP_DIR"
+
             if [ -d .git ]; then
-              git fetch --all --prune
+              echo "Updating existing repo..."
+              git fetch origin main
               git reset --hard origin/main
-              git clean -fdx
             else
-              git clone --branch main "https://x-access-token:${{ secrets.REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git" .
+              echo "Cloning repo..."
+              git clone --branch main https://x-access-token:${{ secrets.GITHUB_REPOSITORY_TOKEN }}@github.com/${{ github.repository }}.git .
             fi
+
             bash scripts/deploy-droplet.sh
