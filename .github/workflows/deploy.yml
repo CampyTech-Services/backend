@@ -61,64 +61,45 @@ jobs:
         name: dist
         path: dist/
 
-    - name: Sync files to droplet
-      run: |
-        APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
-        SSH_PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
-        SSH_OPTS="-i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=no"
+    - name: Create app directory on droplet
+      uses: appleboy/ssh-action@v0.1.7
+      with:
+        host: ${{ secrets.DROPLET_HOST }}
+        username: ${{ secrets.DROPLET_USER }}
+        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+        key: ${{ secrets.DROPLET_SSH_KEY }}
+        script: mkdir -p ${{ secrets.REMOTE_APP_PATH }}/dist ${{ secrets.REMOTE_APP_PATH }}/prisma
 
-        ssh $SSH_OPTS ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
-          "mkdir -p ${APP_DIR}"
+    - name: Copy dist to droplet
+      uses: appleboy/scp-action@v0.1.7
+      with:
+        host: ${{ secrets.DROPLET_HOST }}
+        username: ${{ secrets.DROPLET_USER }}
+        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+        key: ${{ secrets.DROPLET_SSH_KEY }}
+        source: "dist/"
+        target: ${{ secrets.REMOTE_APP_PATH }}
 
-        # Sync compiled output
-        rsync -az --delete -e "ssh $SSH_OPTS" \
-          dist/ \
-          ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/dist/
+    - name: Copy prisma to droplet
+      uses: appleboy/scp-action@v0.1.7
+      with:
+        host: ${{ secrets.DROPLET_HOST }}
+        username: ${{ secrets.DROPLET_USER }}
+        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+        key: ${{ secrets.DROPLET_SSH_KEY }}
+        source: "prisma/"
+        target: ${{ secrets.REMOTE_APP_PATH }}
 
-        # Sync prisma schema if it exists
-        if [ -d "prisma" ]; then
-          rsync -az --delete -e "ssh $SSH_OPTS" \
-            prisma/ \
-            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/prisma/
-        else
-          echo "No prisma/ directory found, skipping"
-        fi
+    - name: Copy package files to droplet
+      uses: appleboy/scp-action@v0.1.7
+      with:
+        host: ${{ secrets.DROPLET_HOST }}
+        username: ${{ secrets.DROPLET_USER }}
+        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+        key: ${{ secrets.DROPLET_SSH_KEY }}
+        source: "package.json,pnpm-lock.yaml"
+        target: ${{ secrets.REMOTE_APP_PATH }}
 
-        # Sync package files
-        rsync -az -e "ssh $SSH_OPTS" \
-          package.json pnpm-lock.yaml \
-          ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/
-
-    - name: Sync files to droplet
-      env:
-        SSH_PRIVATE_KEY: ${{ secrets.DROPLET_SSH_KEY }}
-        DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
-        DROPLET_USER: ${{ secrets.DROPLET_USER }}
-        DROPLET_SSH_PORT: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-        APP_DIR: ${{ secrets.REMOTE_APP_PATH }}
-      run: |
-        # Write key in the same shell that uses it
-        mkdir -p ~/.ssh
-        printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
-        chmod 600 ~/.ssh/deploy_key
-
-        SSH_OPTS="-i ~/.ssh/deploy_key -p ${DROPLET_SSH_PORT} -o StrictHostKeyChecking=no -o BatchMode=yes"
-
-        # Test connection before doing anything
-        ssh $SSH_OPTS ${DROPLET_USER}@${DROPLET_HOST} "echo SSH OK"
-
-        ssh $SSH_OPTS ${DROPLET_USER}@${DROPLET_HOST} "mkdir -p ${APP_DIR}"
-
-        rsync -az --delete -e "ssh $SSH_OPTS" \
-          dist/ ${DROPLET_USER}@${DROPLET_HOST}:${APP_DIR}/dist/
-
-        if [ -d "prisma" ]; then
-          rsync -az --delete -e "ssh $SSH_OPTS" \
-            prisma/ ${DROPLET_USER}@${DROPLET_HOST}:${APP_DIR}/prisma/
-        fi
-
-        rsync -az -e "ssh $SSH_OPTS" \
-          package.json pnpm-lock.yaml ${DROPLET_USER}@${DROPLET_HOST}:${APP_DIR}/
     - name: Finalize deployment on droplet
       uses: appleboy/ssh-action@v0.1.7
       with:
@@ -128,9 +109,9 @@ jobs:
         key: ${{ secrets.DROPLET_SSH_KEY }}
         script: |
           set -e
-          cd "${{ secrets.REMOTE_APP_PATH }}"
+          cd ${{ secrets.REMOTE_APP_PATH }}
 
-          echo "Installing production dependencies only..."
+          echo "Installing production dependencies..."
           pnpm install --prod --frozen-lockfile
 
           echo "Generating Prisma client..."
