@@ -3,8 +3,9 @@ name: CI/CD
 on:
   push:
     branches:
-      - main
+    - main
   workflow_dispatch:
+
 
 jobs:
   build-and-test:
@@ -12,37 +13,37 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'pnpm'
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm prisma generate
+    - name: Generate Prisma Client
+      run: pnpm prisma generate
 
-      - name: Build application
-        # Build on the powerful GitHub runner (4GB+ RAM), NOT on the 512MB droplet
-        run: NODE_OPTIONS=--max_old_space_size=4096 pnpm run build
+    - name: Build application
+      # Build on the powerful GitHub runner (4GB+ RAM), NOT on the 512MB droplet
+      run: NODE_OPTIONS=--max_old_space_size=4096 pnpm run build
 
-      - name: Run tests
-        run: pnpm run test
+    - name: Run tests
+      run: pnpm run test
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
-          retention-days: 1
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: dist
+        path: dist/
+        retention-days: 1
 
   deploy:
     name: Deploy to DigitalOcean Droplet
@@ -51,91 +52,99 @@ jobs:
     if: github.ref == 'refs/heads/main'
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
+    - name: Download build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: dist
+        path: dist/
 
-      - name: Sync files to droplet
-        run: |
-          APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
-          SSH_PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
-          SSH_OPTS="-i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=no"
+    - name: Sync files to droplet
+      run: |
+        APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
+        SSH_PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
+        SSH_OPTS="-i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=no"
 
-          ssh $SSH_OPTS ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
-            "mkdir -p ${APP_DIR}"
+        ssh $SSH_OPTS ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
+          "mkdir -p ${APP_DIR}"
 
-          # Sync compiled output
-          rsync -az --delete -e "ssh $SSH_OPTS" \
-            dist/ \
-            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/dist/
+        # Sync compiled output
+        rsync -az --delete -e "ssh $SSH_OPTS" \
+          dist/ \
+          ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/dist/
 
-          # Sync prisma schema if it exists
-          if [ -d "prisma" ]; then
-            rsync -az --delete -e "ssh $SSH_OPTS" \
-              prisma/ \
-              ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/prisma/
-          else
-            echo "No prisma/ directory found, skipping"
-          fi
-
-          # Sync package files
-          rsync -az -e "ssh $SSH_OPTS" \
-            package.json pnpm-lock.yaml \
-            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/
-
-            
-      - name: Sync files to droplet
-        run: |
-          APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
-          SSH_PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
-          SSH_OPTS="-i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=no"
-
-          ssh $SSH_OPTS ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
-            "mkdir -p ${APP_DIR}"
-
-          rsync -az --delete -e "ssh $SSH_OPTS" \
-            dist/ \
-            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/dist/
-
+        # Sync prisma schema if it exists
+        if [ -d "prisma" ]; then
           rsync -az --delete -e "ssh $SSH_OPTS" \
             prisma/ \
             ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/prisma/
+        else
+          echo "No prisma/ directory found, skipping"
+        fi
 
-          rsync -az -e "ssh $SSH_OPTS" \
-            package.json pnpm-lock.yaml \
-            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/
+        # Sync package files
+        rsync -az -e "ssh $SSH_OPTS" \
+          package.json pnpm-lock.yaml \
+          ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}:${APP_DIR}/
 
-      - name: Finalize deployment on droplet
-        uses: appleboy/ssh-action@v0.1.7
-        with:
-          host: ${{ secrets.DROPLET_HOST }}
-          username: ${{ secrets.DROPLET_USER }}
-          port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
-          key: ${{ secrets.DROPLET_SSH_KEY }}
-          script: |
-            set -e
-            cd "${{ secrets.REMOTE_APP_PATH }}"
+    - name: Sync files to droplet
+      env:
+        SSH_PRIVATE_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+        DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+        DROPLET_USER: ${{ secrets.DROPLET_USER }}
+        DROPLET_SSH_PORT: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+        APP_DIR: ${{ secrets.REMOTE_APP_PATH }}
+      run: |
+        # Write key in the same shell that uses it
+        mkdir -p ~/.ssh
+        printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
 
-            echo "Installing production dependencies only..."
-            pnpm install --prod --frozen-lockfile
+        SSH_OPTS="-i ~/.ssh/deploy_key -p ${DROPLET_SSH_PORT} -o StrictHostKeyChecking=no -o BatchMode=yes"
 
-            echo "Generating Prisma client..."
-            pnpm prisma generate
+        # Test connection before doing anything
+        ssh $SSH_OPTS ${DROPLET_USER}@${DROPLET_HOST} "echo SSH OK"
 
-            echo "Running migrations..."
-            pnpm prisma migrate deploy
+        ssh $SSH_OPTS ${DROPLET_USER}@${DROPLET_HOST} "mkdir -p ${APP_DIR}"
 
-            echo "Restarting with PM2..."
-            if pm2 describe backend > /dev/null 2>&1; then
-              pm2 restart backend
-            else
-              pm2 start dist/src/main.js --name backend
-            fi
+        rsync -az --delete -e "ssh $SSH_OPTS" \
+          dist/ ${DROPLET_USER}@${DROPLET_HOST}:${APP_DIR}/dist/
 
-            pm2 save
-            echo "Deployment complete"
+        if [ -d "prisma" ]; then
+          rsync -az --delete -e "ssh $SSH_OPTS" \
+            prisma/ ${DROPLET_USER}@${DROPLET_HOST}:${APP_DIR}/prisma/
+        fi
+
+        rsync -az -e "ssh $SSH_OPTS" \
+          package.json pnpm-lock.yaml ${DROPLET_USER}@${DROPLET_HOST}:${APP_DIR}/
+    - name: Finalize deployment on droplet
+      uses: appleboy/ssh-action@v0.1.7
+      with:
+        host: ${{ secrets.DROPLET_HOST }}
+        username: ${{ secrets.DROPLET_USER }}
+        port: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+        key: ${{ secrets.DROPLET_SSH_KEY }}
+        script: |
+          set -e
+          cd "${{ secrets.REMOTE_APP_PATH }}"
+
+          echo "Installing production dependencies only..."
+          pnpm install --prod --frozen-lockfile
+
+          echo "Generating Prisma client..."
+          pnpm prisma generate
+
+          echo "Running migrations..."
+          pnpm prisma migrate deploy
+
+          echo "Restarting with PM2..."
+          if pm2 describe backend > /dev/null 2>&1; then
+            pm2 restart backend
+          else
+            pm2 start dist/src/main.js --name backend
+          fi
+
+          pm2 save
+          echo "Deployment complete"
