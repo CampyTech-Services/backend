@@ -1,4 +1,4 @@
-import { Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query, Res } from '@nestjs/common';
 import { Blog } from '@mod/blog/domain';
 import { BlogInboundPortService } from '@mod/blog/application/ports/inbound/blog-inbound-port.service';
 import { PaginationResult } from '@/common/types';
@@ -10,6 +10,36 @@ export class PublicBlogController {
   @Get('published')
   findAll(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number): Promise<PaginationResult<Blog>> {
     return this.blogService.findPublished(page, limit);
+  }
+
+  // In any controller
+  @Get('sitemap.xml')
+  async getSitemap(@Res() res: any) {
+    const posts = await this.blogService.findAll();
+
+    const urls = posts.items
+      .map(
+        (post) => `
+        <url>
+          <loc>https://campytech.com/blog/${post.slug}</loc>
+          <lastmod>${new Date(post.updatedAt).toISOString()}</lastmod>
+          <changefreq>weekly</changefreq>
+          <priority>0.8</priority>
+        </url>`,
+            )
+            .join('');
+
+          const xml = `<?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        <url>
+          <loc>https://campytech.com</loc>
+          <priority>1.0</priority>
+        </url>
+        ${urls}
+      </urlset>`;
+
+    res.header('Content-Type', 'application/xml');
+    res.send(xml);
   }
 
   @Get('search')
