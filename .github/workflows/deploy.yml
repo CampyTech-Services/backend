@@ -11,6 +11,7 @@ jobs:
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -21,7 +22,7 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '22'
+        node-version: 22
         cache: 'pnpm'
 
     - name: Install dependencies
@@ -43,79 +44,49 @@ jobs:
         path: dist/
         retention-days: 1
 
-    deploy:
-      # <-- indented under jobs:
-      name: Deploy to DigitalOcean Droplet
-      needs: build-and-test
-      runs-on: ubuntu-latest
-      if: github.ref == 'refs/heads/main'
-      steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+  deploy:
+    name: Deploy to DigitalOcean Droplet
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
 
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-      - name: Setup SSH
-        run: |
-          mkdir -p ~/.ssh
+    - name: Download build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: dist
+        path: dist/
 
-          echo "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/deploy_key
+    - name: Setup SSH
+      uses: webfactory/ssh-agent@v0.9.0
+      with:
+        ssh-private-key: ${{ secrets.DROPLET_SSH_KEY }}
 
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keygen -y -f ~/.ssh/deploy_key
+    - name: Add Droplet to known_hosts
+      run: |
+        ssh-keyscan -H -p ${{ secrets.DROPLET_SSH_PORT || '22' }} ${{ secrets.DROPLET_HOST }} >> ~/.ssh/known_hosts
 
-          ssh-keyscan -H \
-            -p ${{ secrets.DROPLET_SSH_PORT }} \
-            ${{ secrets.DROPLET_HOST }} >> ~/.ssh/known_hosts
+    - name: Deploy to Droplet
+      env:
+        APP_DIR: ${{ secrets.REMOTE_APP_PATH }}
+        HOST: ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}
+        PORT: ${{ secrets.DROPLET_SSH_PORT || '22' }}
+      run: |
+        ssh -p $PORT $HOST "mkdir -p $APP_DIR/dist $APP_DIR/prisma"
 
-      - name: Debug SSH key
-        run: |
-          mkdir -p ~/.ssh
+        # Sync files
+        rsync -az --delete -e "ssh -p $PORT" dist/ $HOST:$APP_DIR/dist/
+        rsync -az -e "ssh -p $PORT" package.json pnpm-lock.yaml $HOST:$APP_DIR/
 
-          echo "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/deploy_key
+        if [ -d "prisma" ]; then
+          rsync -az --delete -e "ssh -p $PORT" prisma/ $HOST:$APP_DIR/prisma/
+        fi
 
-          chmod 600 ~/.ssh/deploy_key
-          ls -la ~/.ssh
-          ssh-keygen -y -f ~/.ssh/deploy_key
-
-      # - name: Test SSH connection
-      #   run: |
-      #     ssh -i ~/.ssh/deploy_key \
-      #       -p ${{ secrets.DROPLET_SSH_PORT || '22' }} \
-      #       -o StrictHostKeyChecking=no \
-      #       ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
-      #       "echo SSH connection successful"
-
-      - name: Sync files to droplet
-        run: |
-          APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
-          HOST="${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}"
-          PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
-          SSH="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=no"
-
-          ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=no \
-            $HOST "mkdir -p ${APP_DIR}/dist ${APP_DIR}/prisma"
-
-          rsync -az --delete -e "$SSH" dist/ $HOST:${APP_DIR}/dist/
-          rsync -az -e "$SSH" package.json pnpm-lock.yaml $HOST:${APP_DIR}/
-
-          if [ -d "prisma" ]; then
-            rsync -az --delete -e "$SSH" prisma/ $HOST:${APP_DIR}/prisma/
-          fi
-
-      - name: Finalize deployment on droplet
-        run: |
-          APP_DIR="${{ secrets.REMOTE_APP_PATH }}"
-          PORT="${{ secrets.DROPLET_SSH_PORT || '22' }}"
-
-          ssh -i ~/.ssh/deploy_key \
-            -p $PORT \
-            -o StrictHostKeyChecking=no \
-            ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} << 'ENDSSH'
+        # Finalize on server
+        ssh -p $PORT $HOST << 'ENDSSH'
           set -e
           cd $APP_DIR
 
@@ -128,7 +99,7 @@ jobs:
           echo "Running migrations..."
           pnpm prisma migrate deploy
 
-          echo "Restarting with PM2..."
+          echo "Restarting PM2..."
           if pm2 describe backend > /dev/null 2>&1; then
             pm2 restart backend
           else
@@ -136,5 +107,5 @@ jobs:
           fi
 
           pm2 save
-          echo "Deployment complete"
-          ENDSSH
+          echo "✅ Deployment completed successfully!"
+        ENDSSH
