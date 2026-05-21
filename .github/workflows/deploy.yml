@@ -77,13 +77,13 @@ jobs:
         ls -la ~/.ssh
         ssh-keygen -y -f ~/.ssh/deploy_key
 
-    - name: Test SSH connection
-      run: |
-        ssh -i ~/.ssh/deploy_key \
-          -p ${{ secrets.DROPLET_SSH_PORT || '22' }} \
-          -o StrictHostKeyChecking=no \
-          ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
-          "echo SSH connection successful"
+    # - name: Test SSH connection
+    #   run: |
+    #     ssh -i ~/.ssh/deploy_key \
+    #       -p ${{ secrets.DROPLET_SSH_PORT || '22' }} \
+    #       -o StrictHostKeyChecking=no \
+    #       ${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }} \
+    #       "echo SSH connection successful"
 
     - name: Sync files to droplet
       run: |
