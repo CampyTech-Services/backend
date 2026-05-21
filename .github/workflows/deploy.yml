@@ -62,10 +62,14 @@ jobs:
     - name: Setup SSH
       run: |
         mkdir -p ~/.ssh
-        echo "${{ secrets.DROPLET_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+
+        echo "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/deploy_key
+
         chmod 600 ~/.ssh/deploy_key
-        ssh-keyscan -p ${{ secrets.DROPLET_SSH_PORT || '22' }} ${{ secrets.DROPLET_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
-        ssh-keygen -l -f ~/.ssh/deploy_key
+
+        ssh-keyscan -H \
+          -p ${{ secrets.DROPLET_SSH_PORT }} \
+          ${{ secrets.DROPLET_HOST }} >> ~/.ssh/known_hosts
 
     - name: Test SSH connection
       run: |
