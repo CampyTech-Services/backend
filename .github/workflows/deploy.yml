@@ -86,7 +86,7 @@ jobs:
         rsync -az -e "ssh -p $DROPLET_SSH_PORT" package.json pnpm-lock.yaml $DROPLET_USER@$DROPLET_HOST:$APP_DIR/
 
         if [ -d "prisma" ]; then
-          rsync -az --delete -e "ssh -p $DROPLET_SSH_PORT" prisma/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/prisma/
+          rsync -az --delete -e "ssh -p $DROPLET_SSH_PORT" src/prisma $DROPLET_USER@$DROPLET_HOST:$APP_DIR/prisma/
         fi
 
         # Uncomment below if you want to sync .env file (use with caution)
