@@ -12,10 +12,9 @@ export class PublicBlogController {
     return this.blogService.findPublished(page, limit);
   }
 
-  // In any controller
   @Get('sitemap.xml')
   async getSitemap(@Res() res: any) {
-    const posts = await this.blogService.findAll();
+    const posts = await this.blogService.mapSEO();
 
     const urls = posts.items
       .map(
@@ -26,10 +25,10 @@ export class PublicBlogController {
           <changefreq>weekly</changefreq>
           <priority>0.8</priority>
         </url>`,
-            )
-            .join('');
+      )
+      .join('');
 
-          const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
       <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
         <url>
           <loc>https://campytech.com</loc>

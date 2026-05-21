@@ -38,6 +38,12 @@ export abstract class BlogRepositoryOutputPortService {
   abstract findAll(page?: number, limit?: number): Promise<PaginationResult<Blog>>;
 
   /**
+   * Mapping all blog for SEO.
+   * @returns All blog result for SEO mapping
+   */
+  abstract mapSEO(): Promise<{ items: Blog[] }>;
+
+  /**
    * List published blogs with optional pagination.
    * @param page Page number starting from 1
    * @param limit Items per page

@@ -5,6 +5,8 @@ import { Admin } from '@mod/admin/domain';
 import { ChangePasswordDto, CreateAdminDto, LoginAdminDto, LoginAdminResponseDto, UpdateAdminDto, UpdateAdminStatusDto, UpdateAdminVerificationDto } from '../dto';
 import { AdminInboundPortService } from '../ports/inbound';
 import { AdminAuthTokenOutboundPortService, AdminRepositoryOutboundPortService, PasswordHashOutboundPortService } from '../ports/outbound';
+import { Readable } from 'stream';
+import cloudinary from '../config/cloudinary.config';
 
 @Injectable()
 export class AdminService implements AdminInboundPortService {
@@ -123,6 +125,24 @@ export class AdminService implements AdminInboundPortService {
     updatedAdmin.setPassword(hashedPassword);
     await this.adminRepository.update(id, updatedAdmin);
     return true;
+  }
+
+  async uploadProfilePicture(file: Express.Multer.File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'profile-pictures',
+        },
+        (error, result) => {
+          if (error) {
+            return reject(error);
+          }
+
+          resolve(result?.secure_url || '');
+        },
+      );
+      Readable.from(file.buffer).pipe(uploadStream);
+    });
   }
 
   private async requireAdmin(id: string): Promise<Admin> {

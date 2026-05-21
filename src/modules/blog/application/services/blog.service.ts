@@ -47,6 +47,10 @@ export class BlogService implements BlogInboundPortService {
     return this.blogRepository.findAll(page, limit);
   }
 
+  async mapSEO() {
+    return this.blogRepository.mapSEO();
+  }
+
   async findPublished(page = 1, limit = 10): Promise<PaginationResult<Blog>> {
     if (!Number.isInteger(page) || !Number.isInteger(limit) || page < 1 || limit < 1) {
       throw new BadRequestException('Page and limit must be positive integers');

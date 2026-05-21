@@ -69,4 +69,12 @@ export abstract class AdminInboundPortService {
    * @returns true when the password change succeeds
    */
   abstract changePassword(id: string, changePasswordDto: ChangePasswordDto): Promise<boolean>;
+
+  /**
+   * Upload a profile picture for the admin account.
+   * @param id Admin identifier
+   * @param file Uploaded file
+   * @returns URL of the uploaded profile picture
+   */
+  abstract uploadProfilePicture(file: Express.Multer.File): Promise<string>;
 }

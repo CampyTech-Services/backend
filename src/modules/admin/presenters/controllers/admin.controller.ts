@@ -1,11 +1,13 @@
-import { Body, Controller, DefaultValuePipe, ForbiddenException, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, ForbiddenException, Get, Param, ParseIntPipe, Post, Put, Query, Req, UseGuards, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ZodValidationPipe } from '@/common/pipes/zod-validation.pipe';
 import { PaginationResult } from '@/common/types';
 import { AdminInboundPortService } from '@mod/admin/application/ports/inbound';
 import { ChangePasswordDto, CreateAdminDto, UpdateAdminDto, UpdateAdminStatusDto, UpdateAdminVerificationDto } from '@mod/admin/application/dto';
 import { Admin, isSuperAdmin } from '@mod/admin/domain';
 import { changePasswordSchema, createAdminSchema, updateAdminSchema, updateAdminStatusSchema, updateAdminVerificationSchema } from '../http/zod-schema/request';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AdminAuthGuard } from '@/modules/auth/guards';
+import { Express } from 'express';
 
 export interface AdminPublicResponse {
   id: string;
@@ -85,6 +87,12 @@ export class AdminController {
   changePassword(@Param('id') id: string, @Body(new ZodValidationPipe(changePasswordSchema)) changePasswordDto: ChangePasswordDto, @Req() req: any): Promise<boolean> {
     this.assertSelfOrSuperAdmin(req?.admin, id);
     return this.adminService.changePassword(id, changePasswordDto);
+  }
+
+  @Post('upload/image')
+  @UseInterceptors(FileInterceptor('image'))
+  async uploadProfilePicture(@UploadedFile() file: Express.Multer.File) {
+    return { data: { url: await this.adminService.uploadProfilePicture(file) } };
   }
 
   private assertSuperAdmin(admin?: { role?: string }): void {

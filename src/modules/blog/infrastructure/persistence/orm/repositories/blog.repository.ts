@@ -105,6 +105,16 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
     };
   }
 
+  async mapSEO() {
+    const items = await this.prisma.blog.findMany({
+      select: { ...blogSelect, content: true },
+    });
+
+    return {
+      items: items.map((item) => this.toDomain(item)),
+    };
+  }
+
   async findPublished(page = 1, limit = 10): Promise<PaginationResult<Blog>> {
     const skip = (page - 1) * limit;
     const where = getPublicPublishedWhere();

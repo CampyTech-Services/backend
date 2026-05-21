@@ -12,7 +12,11 @@ async function bootstrap() {
   const app = await NestFactory.create<NestApplication>(AppModule);
   const logger = app.get(LoggerService);
   app.useGlobalFilters(new CatchAllExceptionFilter(logger));
-  app.enableCors();
+  app.enableCors({
+    origin: ['https://campytech.com', 'https://www.campytech.com'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
+  });
   app.useGlobalPipes(new ValidationPipe({ whitelist: false, transform: true }));
   const port = process.env.PORT || 3000;
   await app.listen(port, '0.0.0.0');
