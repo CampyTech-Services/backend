@@ -66,6 +66,7 @@ jobs:
         echo "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/deploy_key
 
         chmod 600 ~/.ssh/deploy_key
+        ssh-keygen -y -f ~/.ssh/deploy_key
 
         ssh-keyscan -H \
           -p ${{ secrets.DROPLET_SSH_PORT }} \
