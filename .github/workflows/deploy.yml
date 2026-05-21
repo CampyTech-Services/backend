@@ -59,6 +59,11 @@ jobs:
         name: dist
         path: dist/
 
+    - name: Debug SSH key
+      run: |
+        ls -la ~/.ssh
+        ssh-keygen -y -f ~/.ssh/deploy_key
+
     - name: Setup SSH
       run: |
         mkdir -p ~/.ssh
