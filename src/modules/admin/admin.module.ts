@@ -6,7 +6,7 @@ import { AdminService } from './application/services/admin.service';
 import { AdminInboundPortService } from './application/ports/inbound/admin-inbound-port.service';
 import { AdminInfrastructureModule } from './infrastructure/admin-infrastructure.module';
 import { AdminAuthGuard } from '@/modules/auth/guards';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 
 @Module({
   imports: [

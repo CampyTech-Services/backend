@@ -4,7 +4,7 @@ import { AdminTagController, PublicTagController } from './presenters/controller
 import { TagInboundPortService } from './application/ports/inbound';
 import { TagService } from './application/services';
 import { TagInfrastructureModule } from './infrastructure/tag-infrastructure.module';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 
 @Module({
   imports: [AuthModule, TagInfrastructureModule],

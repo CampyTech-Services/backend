@@ -4,7 +4,7 @@ import { CategoryService } from './application/services';
 import { CategoryInfrasturctureModule } from './infrastructure/catgegory-infrastructure.module';
 import { AdminCategoryController, PublicCategoryController } from './presenters/controller';
 import { CategoryInboundPortService } from './application/ports/inbound/category-inbound-port.service';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 
 @Module({
   controllers: [AdminCategoryController, PublicCategoryController],

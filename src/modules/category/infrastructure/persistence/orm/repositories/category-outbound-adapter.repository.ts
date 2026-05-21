@@ -1,4 +1,4 @@
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Category } from '@mod/category/domain/entities';
 import { CategoryRepositoryOutputPortService } from '@mod/category/application/ports/outbound/category-repository-outbound-port.service';

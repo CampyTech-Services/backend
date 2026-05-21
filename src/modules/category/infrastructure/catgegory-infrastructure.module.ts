@@ -1,4 +1,4 @@
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { Module } from '@nestjs/common';
 import { CategoryOutboundAdapterRepository } from './persistence/orm/repositories/category-outbound-adapter.repository';
 import { CategoryRepositoryOutputPortService } from '../application/ports/outbound';

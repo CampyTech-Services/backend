@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PaginationResult } from '@/common/types';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 
 export type FeedbackStatus = 'NEW' | 'UNDER_REVIEW' | 'PLANNED' | 'IN_PROGRESS' | 'SHIPPED' | 'DECLINED';
 export type FeedbackPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
@@ -60,12 +60,7 @@ export class FeedbackService {
     return feedback as Pick<FeedbackResponse, 'id' | 'status' | 'createdAt'>;
   }
 
-  async findAll(params: {
-    page?: number;
-    limit?: number;
-    status?: FeedbackStatus;
-    priority?: FeedbackPriority;
-  }): Promise<PaginationResult<FeedbackResponse>> {
+  async findAll(params: { page?: number; limit?: number; status?: FeedbackStatus; priority?: FeedbackPriority }): Promise<PaginationResult<FeedbackResponse>> {
     const page = Number(params.page ?? 1);
     const limit = Number(params.limit ?? 50);
 

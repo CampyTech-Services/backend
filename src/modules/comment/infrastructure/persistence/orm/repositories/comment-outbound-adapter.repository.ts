@@ -1,4 +1,4 @@
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Comment } from '@mod/comment/domain';
 import { CommentRepositoryOutputPortService } from '@mod/comment/application/ports/outbound/comment-repository-outbound-port.service';

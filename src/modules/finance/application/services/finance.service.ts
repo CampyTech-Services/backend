@@ -1,21 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { PaginationResult } from '@/common/types';
 
 export type FinanceEntryType = 'INCOME' | 'EXPENSE';
 export type FinanceEntryStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
-export type FinanceEntryGroup =
-  | 'REVENUE'
-  | 'SAVINGS'
-  | 'LOANS'
-  | 'PARTNERSHIP_DEALS'
-  | 'STOCKS'
-  | 'REAL_ESTATE'
-  | 'DIVIDENDS'
-  | 'OPERATIONS'
-  | 'TAX'
-  | 'PAYROLL'
-  | 'OTHER';
+export type FinanceEntryGroup = 'REVENUE' | 'SAVINGS' | 'LOANS' | 'PARTNERSHIP_DEALS' | 'STOCKS' | 'REAL_ESTATE' | 'DIVIDENDS' | 'OPERATIONS' | 'TAX' | 'PAYROLL' | 'OTHER';
 
 export interface CreateFinanceEntryDto {
   title: string;
@@ -64,13 +53,7 @@ export interface FinanceEntryResponse {
 export class FinanceService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(params: {
-    page?: number;
-    limit?: number;
-    type?: FinanceEntryType;
-    group?: FinanceEntryGroup;
-    status?: FinanceEntryStatus;
-  }): Promise<PaginationResult<FinanceEntryResponse>> {
+  async findAll(params: { page?: number; limit?: number; type?: FinanceEntryType; group?: FinanceEntryGroup; status?: FinanceEntryStatus }): Promise<PaginationResult<FinanceEntryResponse>> {
     const page = Number(params.page ?? 1);
     const limit = Number(params.limit ?? 25);
 

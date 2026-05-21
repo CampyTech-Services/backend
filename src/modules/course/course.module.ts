@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '@/modules/auth/auth.module';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { CourseService } from './application/services/course.service';
 import { AdminCourseController, PublicCourseController } from './presenters/controllers/course.controller';
 

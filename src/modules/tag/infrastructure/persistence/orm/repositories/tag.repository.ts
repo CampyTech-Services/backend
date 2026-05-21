@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { PaginationResult } from '@/common/types';
 import { Tag } from '@mod/tag/domain';
 import { TagRepositoryOutboundPortService } from '@mod/tag/application/ports/outbound';

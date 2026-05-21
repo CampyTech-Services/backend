@@ -1,4 +1,4 @@
-import { Prisma } from '@/prisma/generated/prisma/client.js';
+import { Prisma } from 'prisma/generated/prisma/client.js';
 
 export type BlogStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type BlogContent = Prisma.JsonValue;

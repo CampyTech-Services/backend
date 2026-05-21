@@ -1,5 +1,5 @@
-import { Prisma } from '@/prisma/generated/prisma/client.js';
-import { PrismaService } from '@/prisma/prisma.service';
+import { Prisma } from 'prisma/generated/prisma/client.js';
+import { PrismaService } from 'prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Blog, BlogContent } from '@mod/blog/domain';
 import { BlogRepositoryOutputPortService, BlogSearchParams } from '@mod/blog/application/ports/outbound/blog-repository-outbound-port.service';

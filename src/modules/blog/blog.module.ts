@@ -4,7 +4,7 @@ import { BlogService } from './application/services/blog.service';
 import { BlogInfrastructureModule } from './infrastructure/blog-infrastructure.module';
 import { AdminBlogController, PublicBlogController } from './presenters/controllers';
 import { BlogInboundPortService } from './application/ports/inbound/blog-inbound-port.service';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 
 @Module({
   controllers: [AdminBlogController, PublicBlogController],

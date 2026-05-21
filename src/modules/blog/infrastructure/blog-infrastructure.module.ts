@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { BlogOutboundAdapterRepository } from './persistence/orm/repositories/blog.repository';
 import { BlogRelationsOutboundPortService, BlogRepositoryOutputPortService } from '@mod/blog/application/ports/outbound';
 import { BlogRelationsPrismaAdapter } from './persistence/orm/repositories/blog-relations.repository';

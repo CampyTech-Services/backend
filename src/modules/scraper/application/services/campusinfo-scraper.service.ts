@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import axios from 'axios';
-import { Prisma } from '@/prisma/generated/prisma/client.js';
-import { PrismaService } from '@/prisma/prisma.service';
+import { Prisma } from 'prisma/generated/prisma/client.js';
+import { PrismaService } from 'prisma/prisma.service';
 
 export type ScraperSourceKey = 'CAMPUSINFO' | 'SCHOLARSHIP_REGION' | 'OPPORTUNITIES_FOR_AFRICANS' | 'TECHCABAL' | 'CUSTOM';
 

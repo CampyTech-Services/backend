@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { AdminAuthTokenOutboundPortService, AdminRepositoryOutboundPortService, PasswordHashOutboundPortService } from '@mod/admin/application/ports/outbound';
 import { AdminRepositoryAdapter } from './persistence/orm/repositories/admin.repository';
 import { PasswordHashBcryptAdapter } from './security/password-hash-bcrypt.adapter';
