@@ -84,10 +84,7 @@ jobs:
         echo "📤 Syncing files..."
         rsync -az --delete -e "ssh -p $DROPLET_SSH_PORT" dist/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/dist/
         rsync -az -e "ssh -p $DROPLET_SSH_PORT" package.json pnpm-lock.yaml $DROPLET_USER@$DROPLET_HOST:$APP_DIR/
-        rsync -az -e "ssh -p $DROPLET_SSH_PORT" /src/prisma/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/prisma/
-
-        # Uncomment below if you want to sync .env file (use with caution)
-        # rsync -az -e "ssh -p $DROPLET_SSH_PORT" .env.production $DROPLET_USER@$DROPLET_HOST:$APP_DIR/.env || true
+        rsync -az -e "ssh -p $DROPLET_SSH_PORT" prisma/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/prisma/
 
         echo "🚀 Running deployment commands on droplet..."
         ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST << ENDSSH
@@ -115,3 +112,48 @@ jobs:
           pm2 save
           echo "✅ Deployment completed successfully!"
         ENDSSH
+          env:
+            APP_DIR: ${{ secrets.REMOTE_APP_PATH }}
+            DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+            DROPLET_USER: ${{ secrets.DROPLET_USER }}
+            DROPLET_SSH_PORT: ${{ secrets.DROPLET_SSH_PORT }}
+          run: |
+            set -e
+
+            echo "📦 Creating directories..."
+            ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST "mkdir -p $APP_DIR/dist $APP_DIR/prisma"
+
+            echo "📤 Syncing files..."
+            rsync -az --delete -e "ssh -p $DROPLET_SSH_PORT" dist/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/dist/
+            rsync -az -e "ssh -p $DROPLET_SSH_PORT" package.json pnpm-lock.yaml $DROPLET_USER@$DROPLET_HOST:$APP_DIR/
+            rsync -az -e "ssh -p $DROPLET_SSH_PORT" /src/prisma/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/prisma
+
+            # Uncomment below if you want to sync .env file (use with caution)
+            # rsync -az -e "ssh -p $DROPLET_SSH_PORT" .env.production $DROPLET_USER@$DROPLET_HOST:$APP_DIR/.env || true
+
+            echo "🚀 Running deployment commands on droplet..."
+            ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST << ENDSSH
+              set -e
+              cd $APP_DIR
+              
+              echo "📦 Installing production dependencies..."
+              pnpm install --prod --frozen-lockfile
+              
+              echo "🔧 Generating Prisma client..."
+              pnpm prisma generate
+              
+              echo "🗄️  Running database migrations..."
+              pnpm prisma migrate deploy || true
+              
+              echo "🔄 Managing PM2 process..."
+              if pm2 describe backend > /dev/null 2>&1; then
+                pm2 restart backend --update-env
+                echo "✅ Restarted existing backend process"
+              else
+                pm2 start dist/src/main.js --name backend
+                echo "✅ Started new backend process"
+              fi
+              
+              pm2 save
+              echo "✅ Deployment completed successfully!"
+            ENDSSH
