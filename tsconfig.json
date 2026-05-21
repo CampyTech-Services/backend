@@ -6,7 +6,7 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
-        "types": ["node", "multer"],
+        "types": ["node", "multer", "jest"],
     "esModuleInterop": true,
     "target": "ES2021",
     "sourceMap": true,
