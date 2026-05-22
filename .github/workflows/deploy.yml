@@ -34,9 +34,6 @@ jobs:
     - name: Build application
       run: NODE_OPTIONS=--max_old_space_size=4096 pnpm run build
 
-    # - name: Run tests
-    #   run: pnpm run test
-
     - name: Upload build artifacts
       uses: actions/upload-artifact@v4
       with:
@@ -75,18 +72,25 @@ jobs:
         DROPLET_USER="${{ secrets.DROPLET_USER }}"
         DROPLET_SSH_PORT="${{ secrets.DROPLET_SSH_PORT }}"
 
-        echo "📦 Creating directories..."
+        echo "📦 Creating app directory..."
         ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST "mkdir -p $APP_DIR/dist $APP_DIR/prisma"
 
-        echo "📤 Syncing package files..."
-        ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST "mkdir -p $APP_DIR"
-        scp -P $DROPLET_SSH_PORT package.json $DROPLET_USER@$DROPLET_HOST:$APP_DIR/
-        scp -P $DROPLET_SSH_PORT pnpm-lock.yaml $DROPLET_USER@$DROPLET_HOST:$APP_DIR/
-                  
-        echo "🚀 Running deployment commands on droplet..."
-        ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST << 'ENDSSH'
+        echo "📤 Syncing build artifacts..."
+        rsync -az --delete -e "ssh -p $DROPLET_SSH_PORT" dist/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/dist/
+
+        echo "📤 Syncing dependencies..."
+        rsync -az -e "ssh -p $DROPLET_SSH_PORT" package.json pnpm-lock.yaml $DROPLET_USER@$DROPLET_HOST:$APP_DIR/
+
+        echo "📤 Syncing Prisma schema..."
+        rsync -az -e "ssh -p $DROPLET_SSH_PORT" prisma/ $DROPLET_USER@$DROPLET_HOST:$APP_DIR/prisma/
+
+        echo "🚀 Running deployment on droplet..."
+        ssh -p $DROPLET_SSH_PORT $DROPLET_USER@$DROPLET_HOST bash -s << EOF
         set -e
         cd $APP_DIR
+
+        echo "📦 Installing production dependencies..."
+        pnpm install --prod --frozen-lockfile
 
         echo "🔧 Generating Prisma client..."
         pnpm prisma generate
@@ -105,4 +109,4 @@ jobs:
 
         pm2 save
         echo "✅ Deployment completed successfully!"
-        ENDSSH
+        EOF
