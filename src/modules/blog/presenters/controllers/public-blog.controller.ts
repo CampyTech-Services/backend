@@ -11,6 +11,11 @@ export class PublicBlogController {
   findAll(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number): Promise<PaginationResult<Blog>> {
     return this.blogService.findPublished(page, limit);
   }
+  
+  @Get('affiliated')
+  findAffiliated(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number): Promise<PaginationResult<Blog>> {
+    return this.blogService.findPublished(page, limit);
+  }
 
   @Get('sitemap.xml')
   async getSitemap(@Res() res: any) {
