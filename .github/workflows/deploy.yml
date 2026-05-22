@@ -88,9 +88,6 @@ jobs:
         set -e
         cd $APP_DIR
 
-        echo "📦 Installing production dependencies..."
-        pnpm install --prod --frozen-lockfile
-
         echo "🔧 Generating Prisma client..."
         pnpm prisma generate
 
