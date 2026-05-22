@@ -1,7 +1,7 @@
 import { Blog } from '@mod/blog/domain';
 import { CreateBlogDto, UpdateBlogDto } from '../../dto';
 import { PaginationResult } from '@/common/types/pagination.type';
-import { BlogSearchParams } from '../outbound';
+import { BlogSearchParams, BlogViewResult } from '../outbound';
 
 /**
  * Inbound port for blog use cases.
@@ -49,6 +49,14 @@ export abstract class BlogInboundPortService {
    * @param params Query, category, and pagination filters
    */
   abstract searchPublished(params: BlogSearchParams): Promise<PaginationResult<Blog>>;
+
+  /**
+   * Record an anonymous public view for a published blog.
+   * @param slug Blog slug
+   * @param visitorKey Hashed visitor fingerprint
+   * @param dayKey UTC day key used for deduplication
+   */
+  abstract recordView(slug: string, visitorKey: string, dayKey: string): Promise<BlogViewResult>;
 
   /**
    * Fetch blog by slug.

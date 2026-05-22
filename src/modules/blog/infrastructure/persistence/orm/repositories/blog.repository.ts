@@ -2,7 +2,7 @@ import { Prisma } from 'prisma/generated/prisma/client.js';
 import { PrismaService } from 'prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Blog, BlogContent } from '@mod/blog/domain';
-import { BlogRepositoryOutputPortService, BlogSearchParams } from '@mod/blog/application/ports/outbound/blog-repository-outbound-port.service';
+import { BlogRepositoryOutputPortService, BlogSearchParams, BlogViewResult } from '@mod/blog/application/ports/outbound/blog-repository-outbound-port.service';
 import { PaginationResult } from '@/common/types';
 
 const blogSelect = {
@@ -11,6 +11,7 @@ const blogSelect = {
   slug: true,
   featuredImage: true,
   excerpt: true,
+  viewCount: true,
   status: true,
   content: false,
   publishedAt: true,
@@ -66,6 +67,7 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
         featuredImage: blog.featuredImage,
         content: blog.content as Prisma.InputJsonValue,
         excerpt: blog.excerpt,
+        viewCount: blog.viewCount,
         status: blog.status,
         publishedAt: blog.publishedAt,
         sourceUrl: blog.sourceUrl,
@@ -186,6 +188,65 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
     };
   }
 
+  async recordView(slug: string, visitorKey: string, dayKey: string): Promise<BlogViewResult | null> {
+    const blog = await this.prisma.blog.findFirst({
+      where: { slug, ...getPublicPublishedWhere() },
+      select: { id: true, slug: true, viewCount: true },
+    });
+
+    if (!blog) {
+      return null;
+    }
+
+    try {
+      const updatedBlog = await this.prisma.$transaction(async (transaction) => {
+        await transaction.blogView.create({
+          data: {
+            blogId: blog.id,
+            visitorKey,
+            dayKey,
+          },
+        });
+
+        return transaction.blog.update({
+          where: { id: blog.id },
+          data: {
+            viewCount: {
+              increment: 1,
+            },
+          },
+          select: {
+            slug: true,
+            viewCount: true,
+          },
+        });
+      });
+
+      return {
+        slug: updatedBlog.slug,
+        views: updatedBlog.viewCount,
+        counted: true,
+      };
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        const currentBlog = await this.prisma.blog.findUnique({
+          where: { id: blog.id },
+          select: { slug: true, viewCount: true },
+        });
+
+        return currentBlog
+          ? {
+              slug: currentBlog.slug,
+              views: currentBlog.viewCount,
+              counted: false,
+            }
+          : null;
+      }
+
+      throw error;
+    }
+  }
+
   async findBySlug(slug: string): Promise<Blog | null> {
     const blog = await this.prisma.blog.findFirst({ where: { slug }, include: { tags: true } });
     return blog ? this.toDomain(blog) : null;
@@ -226,6 +287,7 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
         featuredImage: blog.featuredImage,
         content: blog.content as Prisma.InputJsonValue,
         excerpt: blog.excerpt,
+        viewCount: blog.viewCount,
         status: blog.status,
         publishedAt: blog.publishedAt,
         sourceUrl: blog.sourceUrl,
@@ -252,6 +314,7 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
     featuredImage: string;
     content?: BlogContent;
     excerpt: string | null;
+    viewCount?: number | null;
     status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
     publishedAt?: Date | null;
     sourceUrl?: string | null;
@@ -271,6 +334,7 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
       featuredImage: blog.featuredImage,
       content: blog.content,
       excerpt: blog.excerpt ?? undefined,
+      viewCount: blog.viewCount ?? 0,
       status: blog.status,
       publishedAt: blog.publishedAt ?? undefined,
       sourceUrl: blog.sourceUrl ?? undefined,

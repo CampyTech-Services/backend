@@ -1,4 +1,5 @@
-import { Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Blog } from '@mod/blog/domain';
 import { BlogInboundPortService } from '@mod/blog/application/ports/inbound/blog-inbound-port.service';
 import { PaginationResult } from '@/common/types';
@@ -8,12 +9,14 @@ export class PublicBlogController {
   constructor(private readonly blogService: BlogInboundPortService) {}
 
   @Get('published')
-  findAll(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number): Promise<PaginationResult<Blog>> {
+  findAll(@Query('page') pageValue?: string, @Query('limit') limitValue?: string, @Query('limt') limtValue?: string): Promise<PaginationResult<Blog>> {
+    const { page, limit } = this.resolvePagination(pageValue, limitValue ?? limtValue, 10);
     return this.blogService.findPublished(page, limit);
   }
   
   @Get('affiliated')
-  findAffiliated(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number): Promise<PaginationResult<Blog>> {
+  findAffiliated(@Query('page') pageValue?: string, @Query('limit') limitValue?: string, @Query('limt') limtValue?: string): Promise<PaginationResult<Blog>> {
+    const { page, limit } = this.resolvePagination(pageValue, limitValue ?? limtValue, 10);
     return this.blogService.findPublished(page, limit);
   }
 
@@ -51,9 +54,12 @@ export class PublicBlogController {
     @Query('q') query = '',
     @Query('categoryId') categoryId?: string,
     @Query('categorySlug') categorySlug?: string,
-    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number,
-    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit?: number,
+    @Query('page') pageValue?: string,
+    @Query('limit') limitValue?: string,
+    @Query('limt') limtValue?: string,
   ): Promise<PaginationResult<Blog>> {
+    const { page, limit } = this.resolvePagination(pageValue, limitValue ?? limtValue, 20);
+
     return this.blogService.searchPublished({
       query,
       categoryId,
@@ -61,6 +67,18 @@ export class PublicBlogController {
       page,
       limit,
     });
+  }
+
+  @Post('view')
+  recordView(@Body('slug') slug: string, @Req() req: any) {
+    if (!slug?.trim()) {
+      throw new BadRequestException('Blog slug is required');
+    }
+
+    const visitorKey = this.buildVisitorKey(req);
+    const dayKey = new Date().toISOString().slice(0, 10);
+
+    return this.blogService.recordView(slug, visitorKey, dayKey);
   }
 
   @Get('slug/:slug')
@@ -71,5 +89,26 @@ export class PublicBlogController {
   @Get('category/:categoryId')
   findByCategoryId(@Param('categoryId') categoryId: string): Promise<Blog[]> {
     return this.blogService.findPublishedByCategoryId(categoryId);
+  }
+
+  private resolvePagination(pageValue?: string, limitValue?: string, defaultLimit = 10): { page: number; limit: number } {
+    const page = Number(pageValue ?? 1);
+    const limit = Number(limitValue ?? defaultLimit);
+
+    if (!Number.isInteger(page) || !Number.isInteger(limit) || page < 1 || limit < 1) {
+      throw new BadRequestException('Page and limit must be positive integers');
+    }
+
+    return { page, limit };
+  }
+
+  private buildVisitorKey(req: any): string {
+    const forwardedFor = String(req?.headers?.['x-forwarded-for'] ?? '')
+      .split(',')[0]
+      .trim();
+    const ip = forwardedFor || req?.ip || req?.socket?.remoteAddress || 'unknown-ip';
+    const userAgent = req?.headers?.['user-agent'] || 'unknown-agent';
+
+    return createHash('sha256').update(`${ip}|${userAgent}`).digest('hex');
   }
 }

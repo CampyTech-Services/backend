@@ -17,6 +17,8 @@ import { HealthController } from './health.controller';
 import { ScraperModule } from './modules/scraper/scraper.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { CourseModule } from './modules/course/course.module';
+import { PaymentModule } from './modules/payment';
+import { StudentPlatformModule } from './modules/student-platform/student-platform.module';
 
 @Module({
   imports: [
@@ -39,6 +41,8 @@ import { CourseModule } from './modules/course/course.module';
     ScraperModule,
     FeedbackModule,
     CourseModule,
+    StudentPlatformModule,
+    PaymentModule,
   ],
   controllers: [HealthController],
   providers: [

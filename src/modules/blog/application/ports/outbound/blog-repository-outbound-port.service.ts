@@ -9,6 +9,12 @@ export interface BlogSearchParams {
   limit?: number;
 }
 
+export interface BlogViewResult {
+  slug: string;
+  views: number;
+  counted: boolean;
+}
+
 /**
  * Outbound port for blog persistence.
  *
@@ -55,6 +61,11 @@ export abstract class BlogRepositoryOutputPortService {
    * Search published blogs for public consumption.
    */
   abstract searchPublished(params: BlogSearchParams): Promise<PaginationResult<Blog>>;
+
+  /**
+   * Record an anonymous public view for a published blog.
+   */
+  abstract recordView(slug: string, visitorKey: string, dayKey: string): Promise<BlogViewResult | null>;
 
   /**
    * Find a blog by slug.

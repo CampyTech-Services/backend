@@ -116,6 +116,7 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^(\\.{1,2}/.*)\\.js$": "$1",
+      "^prisma/(.*)": "<rootDir>/prisma/$1",
       "@mod/(.*)": "<rootDir>/src/modules/$1",
       "@/(.*)": "<rootDir>/src/$1"
     }

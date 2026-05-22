@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Blog } from '../../domain';
 import { CreateBlogDto, UpdateBlogDto } from '../dto';
-import { BlogRepositoryOutputPortService, BlogSearchParams } from '../ports/outbound';
+import { BlogRepositoryOutputPortService, BlogSearchParams, BlogViewResult } from '../ports/outbound';
 import { BlogInboundPortService } from '../ports/inbound/blog-inbound-port.service';
 import { LoggerService } from '@/common/logger';
 import { PaginationResult } from '@/common/types';
@@ -72,6 +72,24 @@ export class BlogService implements BlogInboundPortService {
       page,
       limit,
     });
+  }
+
+  async recordView(slug: string, visitorKey: string, dayKey: string): Promise<BlogViewResult> {
+    const normalizedSlug = Blog.normalizeSlug(slug);
+    const normalizedVisitorKey = visitorKey?.trim();
+    const normalizedDayKey = dayKey?.trim();
+
+    if (!normalizedVisitorKey || !normalizedDayKey) {
+      throw new BadRequestException('A visitor key and day key are required to record a view');
+    }
+
+    const result = await this.blogRepository.recordView(normalizedSlug, normalizedVisitorKey, normalizedDayKey);
+
+    if (!result) {
+      throw new NotFoundException(`Published blog with slug "${normalizedSlug}" not found`);
+    }
+
+    return result;
   }
 
   async findBySlug(slug: string): Promise<Blog | null> {

@@ -72,6 +72,28 @@ enum CourseLevel {
   ALL_LEVELS
 }
 
+enum PaymentProvider {
+  SQUAD
+}
+
+enum PaymentStatus {
+  PENDING
+  INITIATED
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum PaymentProductType {
+  CONSULTATION
+  COURSE
+  ADMISSION_REPORT
+  MARKETPLACE
+  FEATURED_OPPORTUNITY
+  SPONSORSHIP
+  OTHER
+}
+
 model Blog {
   id            String  @id @default(uuid()) @db.Uuid
   title         String
@@ -79,10 +101,11 @@ model Blog {
   featuredImage String
   content       Json    @db.Json
   excerpt       String? @db.Text
+  viewCount     Int     @default(0)
 
-  status BlogStatus @default(DRAFT)
+  status      BlogStatus @default(DRAFT)
   publishedAt DateTime?
-  sourceUrl   String? @unique
+  sourceUrl   String?    @unique
   sourceName  String?
 
   categoryId String   @db.Uuid
@@ -93,6 +116,7 @@ model Blog {
 
   comments Comment[]
   tags     Tag[]
+  views    BlogView[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -103,41 +127,56 @@ model Blog {
   @@map("blog")
 }
 
+model BlogView {
+  id         String   @id @default(uuid()) @db.Uuid
+  blogId     String   @db.Uuid
+  blog       Blog     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  visitorKey String
+  dayKey     String
+  viewedAt   DateTime @default(now())
+
+  @@unique([blogId, visitorKey, dayKey])
+  @@index([blogId])
+  @@index([viewedAt])
+  @@map("blog_view")
+}
+
 model Admin {
-  id             String   @id @default(uuid()) @db.Uuid
-  name           String
-  displayName    String
-  email          String   @unique
-  password       String
-  shortBio       String?
-  role           String
-  profilePicture String?
-  blogs          Blog[]
-  financeEntries FinanceEntry[]
-  courses        Course[]
-  isVerified     Boolean  @default(false)
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                  String           @id @default(uuid()) @db.Uuid
+  name                String
+  displayName         String
+  email               String           @unique
+  password            String
+  shortBio            String?
+  role                String
+  profilePicture      String?
+  blogs               Blog[]
+  financeEntries      FinanceEntry[]
+  courses             Course[]
+  updatedFeatureFlags AppFeatureFlag[] @relation("AdminFeatureFlagUpdates")
+  isVerified          Boolean          @default(false)
+  isActive            Boolean          @default(true)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
 
   @@map("admin")
 }
 
 model FinanceEntry {
-  id          String             @id @default(uuid()) @db.Uuid
-  title       String
-  description String?            @db.Text
-  type        FinanceEntryType
-  group       FinanceEntryGroup  @default(REVENUE)
-  amount      Decimal            @db.Decimal(12, 2)
-  category    String?
-  startupName String?
-  counterparty String?
-  reference   String?
-  receiptUrl  String?
+  id              String             @id @default(uuid()) @db.Uuid
+  title           String
+  description     String?            @db.Text
+  type            FinanceEntryType
+  group           FinanceEntryGroup  @default(REVENUE)
+  amount          Decimal            @db.Decimal(12, 2)
+  category        String?
+  startupName     String?
+  counterparty    String?
+  reference       String?
+  receiptUrl      String?
   receiptFileName String?
-  status      FinanceEntryStatus @default(CONFIRMED)
-  occurredAt  DateTime           @default(now())
+  status          FinanceEntryStatus @default(CONFIRMED)
+  occurredAt      DateTime           @default(now())
 
   createdById String @db.Uuid
   createdBy   Admin  @relation(fields: [createdById], references: [id])
@@ -154,18 +193,18 @@ model FinanceEntry {
 }
 
 model Feedback {
-  id          String           @id @default(uuid()) @db.Uuid
-  name        String
-  email       String?
-  title       String
-  message     String           @db.Text
-  useCase     String?          @db.Text
-  category    String?
-  status      FeedbackStatus   @default(NEW)
-  priority    FeedbackPriority @default(MEDIUM)
-  adminNotes  String?          @db.Text
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id         String           @id @default(uuid()) @db.Uuid
+  name       String
+  email      String?
+  title      String
+  message    String           @db.Text
+  useCase    String?          @db.Text
+  category   String?
+  status     FeedbackStatus   @default(NEW)
+  priority   FeedbackPriority @default(MEDIUM)
+  adminNotes String?          @db.Text
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   @@index([status])
   @@index([priority])
@@ -198,6 +237,53 @@ model Course {
   @@index([level])
   @@index([createdById])
   @@map("course")
+}
+
+model PaymentTransaction {
+  id            String             @id @default(uuid()) @db.Uuid
+  provider      PaymentProvider    @default(SQUAD)
+  status        PaymentStatus      @default(PENDING)
+  reference     String             @unique
+  productType   PaymentProductType
+  productId     String?
+  title         String
+  description   String?            @db.Text
+  amount        Decimal            @db.Decimal(12, 2)
+  currency      String             @default("NGN")
+  customerName  String?
+  customerEmail String
+  customerPhone String?
+  checkoutUrl   String?
+  providerRaw   Json?              @db.Json
+  metadata      Json?              @db.Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([productType])
+  @@index([customerEmail])
+  @@map("payment_transaction")
+}
+
+model AppFeatureFlag {
+  id          String    @id @default(uuid()) @db.Uuid
+  key         String    @unique
+  title       String
+  description String?   @db.Text
+  isEnabled   Boolean   @default(false)
+  enabledAt   DateTime?
+  disabledAt  DateTime?
+  metadata    Json?     @db.Json
+
+  updatedById String? @db.Uuid
+  updatedBy   Admin?  @relation("AdminFeatureFlagUpdates", fields: [updatedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isEnabled])
+  @@map("app_feature_flag")
 }
 
 model Tag {

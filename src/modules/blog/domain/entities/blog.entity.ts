@@ -11,6 +11,7 @@ export class Blog {
   featuredImage!: string;
   content?: BlogContent;
   excerpt?: string;
+  viewCount!: number;
   status!: BlogStatus;
   categoryId!: string;
   authorId?: string;
@@ -31,6 +32,7 @@ export class Blog {
     featuredImage: string;
     content?: BlogContent;
     excerpt?: string;
+    viewCount?: number | null;
     status?: BlogStatus;
     categoryId: string;
     authorId?: string;
@@ -56,6 +58,7 @@ export class Blog {
     this.sourceUrl = data.sourceUrl?.trim() || undefined;
     this.sourceName = data.sourceName?.trim() || undefined;
     this.excerpt = data.excerpt?.trim() || undefined;
+    this.viewCount = Number.isFinite(Number(data.viewCount)) ? Number(data.viewCount) : 0;
     this.author = data.author;
     this.category = data.category;
     this.tags = data.tags;
