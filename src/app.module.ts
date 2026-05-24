@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './modules/auth/auth.module';
 import { EventsModule } from './common/events';
@@ -19,6 +19,7 @@ import { FeedbackModule } from './modules/feedback/feedback.module';
 import { CourseModule } from './modules/course/course.module';
 import { PaymentModule } from './modules/payment';
 import { StudentPlatformModule } from './modules/student-platform/student-platform.module';
+import { BlockWebDavMiddleware } from './common/middleware/block-autobot.middleware';
 
 @Module({
   imports: [
@@ -52,4 +53,8 @@ import { StudentPlatformModule } from './modules/student-platform/student-platfo
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(BlockWebDavMiddleware).forRoutes('*');
+  }
+}

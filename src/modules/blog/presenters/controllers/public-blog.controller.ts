@@ -13,7 +13,7 @@ export class PublicBlogController {
     const { page, limit } = this.resolvePagination(pageValue, limitValue ?? limtValue, 10);
     return this.blogService.findPublished(page, limit);
   }
-  
+
   @Get('affiliated')
   findAffiliated(@Query('page') pageValue?: string, @Query('limit') limitValue?: string, @Query('limt') limtValue?: string): Promise<PaginationResult<Blog>> {
     const { page, limit } = this.resolvePagination(pageValue, limitValue ?? limtValue, 10);
