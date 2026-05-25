@@ -17,9 +17,11 @@ async function bootstrap() {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: false, transform: true }));
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: false, transform: true, forbidNonWhitelisted: true }));
   const port = process.env.PORT || 3000;
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port, '127.0.0.1');
 }
 bootstrap().catch((error) => {
   Sentry.captureException(error);
