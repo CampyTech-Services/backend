@@ -19,6 +19,7 @@ export class CatchAllExceptionFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: request.url,
       message: this.getErrorMessage(exception),
+      ...this.getPublicErrorFields(exception),
       ...(process.env.NODE_ENV !== 'production' && { error: this.getErrorDetails(exception) }),
     };
 
@@ -76,11 +77,31 @@ export class CatchAllExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const exceptionResponse = exception.getResponse();
       if (typeof exceptionResponse === 'object' && 'message' in exceptionResponse) {
-        return (exceptionResponse as any).message;
+        const response = exceptionResponse as any;
+        if (response.message === 'Validation error' && Array.isArray(response.errors) && response.errors.length) {
+          const firstError = response.errors[0];
+          return `${firstError.path ? `${firstError.path}: ` : ''}${firstError.message}`;
+        }
+
+        return response.message;
       }
       return exception.message;
     }
     return exception instanceof Error ? exception.message : 'Internal Server Error';
+  }
+
+  private getPublicErrorFields(exception: unknown): Record<string, unknown> {
+    if (!(exception instanceof HttpException)) {
+      return {};
+    }
+
+    const exceptionResponse = exception.getResponse();
+    if (typeof exceptionResponse !== 'object' || exceptionResponse === null) {
+      return {};
+    }
+
+    const errors = (exceptionResponse as any).errors;
+    return Array.isArray(errors) ? { errors } : {};
   }
 
   private getErrorDetails(exception: unknown): Record<string, unknown> | undefined {

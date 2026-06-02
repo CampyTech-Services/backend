@@ -1,5 +1,6 @@
 import { Injectable, Inject, Optional, LoggerService as NestLoggerService } from '@nestjs/common';
 import { LogLevel, LOG_LEVEL_PRIORITY, LoggerConfig, LogEntry } from '@/common/logger/types';
+import { LoggerPortService } from '@/common/logger/ports';
 
 import * as Sentry from '@sentry/nestjs';
 
@@ -84,7 +85,7 @@ const DEFAULT_CONFIG: LoggerConfig = {
  * ```
  */
 @Injectable()
-export class LoggerService implements NestLoggerService {
+export class LoggerService implements NestLoggerService, LoggerPortService {
   private readonly config: LoggerConfig;
   private context?: string;
 
@@ -102,7 +103,7 @@ export class LoggerService implements NestLoggerService {
   /**
    * Create a child logger with a specific context
    */
-  createChildLogger(context: string): LoggerService {
+  createChildLogger(context: string): LoggerPortService {
     const child = new LoggerService(this.config);
     child.setContext(context);
     return child;

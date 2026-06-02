@@ -1,6 +1,7 @@
 import { Module, Global, DynamicModule } from '@nestjs/common';
 import { LoggerService, LOGGER_CONFIG } from '@/common/logger/services';
 import { LoggerModuleOptions, LoggerModuleAsyncOptions } from '@/common/logger/types';
+import { LoggerPortService } from '@/common/logger/ports';
 
 /**
  * Logger Module
@@ -109,8 +110,12 @@ export class LoggerModule {
           useValue: config || {},
         },
         LoggerService,
+        {
+          provide: LoggerPortService,
+          useExisting: LoggerService,
+        },
       ],
-      exports: [LoggerService],
+      exports: [LoggerService, LoggerPortService],
     };
   }
 
@@ -130,8 +135,12 @@ export class LoggerModule {
           useFactory,
         },
         LoggerService,
+        {
+          provide: LoggerPortService,
+          useExisting: LoggerService,
+        },
       ],
-      exports: [LoggerService],
+      exports: [LoggerService, LoggerPortService],
     };
   }
 }

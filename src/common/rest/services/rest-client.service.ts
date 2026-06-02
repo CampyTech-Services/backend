@@ -1,7 +1,7 @@
 import { Injectable, Inject, Optional } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { AxiosError, AxiosRequestConfig } from 'axios';
-import { LoggerService } from '@/common/logger';
+import { LoggerPortService } from '@/common/logger';
 import { RestClientPortService } from '@/common/rest/ports';
 import { RestTimeoutException } from '@/common/rest/exceptions';
 import type { RestClientConfig, RestRequestOptions, RestResponse } from '@/common/rest/types';
@@ -30,11 +30,11 @@ const DEFAULT_CONFIG: RestClientConfig = {
 @Injectable()
 export class RestClientService implements RestClientPortService {
   private readonly config: RestClientConfig;
-  private readonly logger: LoggerService;
+  private readonly logger: LoggerPortService;
 
   constructor(
     private readonly httpService: HttpService,
-    loggerService: LoggerService,
+    loggerService: LoggerPortService,
     @Optional() @Inject(REST_CLIENT_CONFIG) config?: RestClientConfig,
   ) {
     this.config = { ...DEFAULT_CONFIG, ...config };

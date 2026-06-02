@@ -40,7 +40,10 @@ enum FinanceEntryGroup {
   OPERATIONS
   TAX
   PAYROLL
+  INVESTMENTS
+  INFRASTRUCTURE
   OTHER
+  EQUITY
 }
 
 enum FeedbackStatus {
@@ -94,6 +97,58 @@ enum PaymentProductType {
   OTHER
 }
 
+enum StudentProfileStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum AdmissionProcessingStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  DOCUMENTS_REQUIRED
+  PROCESSING
+  OFFER_SECURED
+  REJECTED
+  CLOSED
+}
+
+enum CourseEnrollmentStatus {
+  ENROLLED
+  COMPLETED
+  CANCELLED
+}
+
+enum MarketplaceListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  REJECTED
+  ARCHIVED
+}
+
+enum MarketplaceOrderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum ConsultationBookingStatus {
+  NEW
+  CONTACTED
+  PAID
+  CLOSED
+  CANCELLED
+}
+
+enum StudentEmailOtpPurpose {
+  REGISTER
+  PROFILE_UPDATE
+}
+
 model Blog {
   id            String  @id @default(uuid()) @db.Uuid
   title         String
@@ -117,6 +172,7 @@ model Blog {
   comments Comment[]
   tags     Tag[]
   views    BlogView[]
+  savedBy  StudentSavedBlog[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -142,10 +198,10 @@ model BlogView {
 }
 
 model Admin {
-  id                  String           @id @default(uuid()) @db.Uuid
+  id                  String                @id @default(uuid()) @db.Uuid
   name                String
   displayName         String
-  email               String           @unique
+  email               String                @unique
   password            String
   shortBio            String?
   role                String
@@ -153,11 +209,12 @@ model Admin {
   blogs               Blog[]
   financeEntries      FinanceEntry[]
   courses             Course[]
-  updatedFeatureFlags AppFeatureFlag[] @relation("AdminFeatureFlagUpdates")
-  isVerified          Boolean          @default(false)
-  isActive            Boolean          @default(true)
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  updatedFeatureFlags AppFeatureFlag[]      @relation("AdminFeatureFlagUpdates")
+  sentStudentEmails   StudentEmailMessage[]
+  isVerified          Boolean               @default(false)
+  isActive            Boolean               @default(true)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
 
   @@map("admin")
 }
@@ -178,8 +235,9 @@ model FinanceEntry {
   status          FinanceEntryStatus @default(CONFIRMED)
   occurredAt      DateTime           @default(now())
 
-  createdById String @db.Uuid
-  createdBy   Admin  @relation(fields: [createdById], references: [id])
+  createdById String                    @db.Uuid
+  createdBy   Admin                     @relation(fields: [createdById], references: [id])
+  enrollments StudentCourseEnrollment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -230,8 +288,9 @@ model Course {
   createdById String @db.Uuid
   createdBy   Admin  @relation(fields: [createdById], references: [id])
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  studentCourseEnrollments StudentCourseEnrollment[]
 
   @@index([status, publishedAt])
   @@index([level])
@@ -240,22 +299,26 @@ model Course {
 }
 
 model PaymentTransaction {
-  id            String             @id @default(uuid()) @db.Uuid
-  provider      PaymentProvider    @default(SQUAD)
-  status        PaymentStatus      @default(PENDING)
-  reference     String             @unique
+  id            String                    @id @default(uuid()) @db.Uuid
+  provider      PaymentProvider           @default(SQUAD)
+  status        PaymentStatus             @default(PENDING)
+  reference     String                    @unique
   productType   PaymentProductType
   productId     String?
   title         String
-  description   String?            @db.Text
-  amount        Decimal            @db.Decimal(12, 2)
-  currency      String             @default("NGN")
+  description   String?                   @db.Text
+  amount        Decimal                   @db.Decimal(12, 2)
+  currency      String                    @default("NGN")
   customerName  String?
   customerEmail String
   customerPhone String?
   checkoutUrl   String?
-  providerRaw   Json?              @db.Json
-  metadata      Json?              @db.Json
+  providerRaw   Json?                     @db.Json
+  metadata      Json?                     @db.Json
+  events        PaymentTransactionEvent[]
+
+  studentUserId String?      @db.Uuid
+  studentUser   StudentUser? @relation(fields: [studentUserId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -263,7 +326,259 @@ model PaymentTransaction {
   @@index([status])
   @@index([productType])
   @@index([customerEmail])
+  @@index([studentUserId])
   @@map("payment_transaction")
+}
+
+model StudentUser {
+  id             String               @id @default(uuid()) @db.Uuid
+  fullName       String
+  email          String               @unique
+  emailVerified  Boolean              @default(false)
+  emailVerifiedAt DateTime?
+  phone          String?
+  password       String
+  schoolName     String?
+  course         String?
+  stateOfOrigin  String?
+  lga            String?
+  homeAddress    String?              @db.Text
+  contactAddress String?              @db.Text
+  waecResults    String?              @db.Text
+  passportUrl    String?
+  profileStatus  StudentProfileStatus @default(PENDING)
+  adminNotes     String?              @db.Text
+  isActive       Boolean              @default(true)
+
+  admissionApplications AdmissionApplication[]
+  courseEnrollments     StudentCourseEnrollment[]
+  marketplaceListings   MarketplaceListing[]
+  marketplaceOrders      MarketplaceOrder[]      @relation("MarketplaceBuyer")
+  marketplaceSales       MarketplaceOrder[]      @relation("MarketplaceSeller")
+  consultationBookings  ConsultationBooking[]
+  emailMessages         StudentEmailMessage[]
+  savedBlogs            StudentSavedBlog[]
+  paymentTransactions   PaymentTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([emailVerified])
+  @@index([profileStatus])
+  @@index([schoolName])
+  @@index([course])
+  @@map("student_user")
+}
+
+model StudentEmailOtp {
+  id         String                 @id @default(uuid()) @db.Uuid
+  email      String
+  codeHash   String
+  purpose    StudentEmailOtpPurpose @default(REGISTER)
+  attempts   Int                    @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime               @default(now())
+
+  @@index([email, purpose])
+  @@index([expiresAt])
+  @@index([consumedAt])
+  @@map("student_email_otp")
+}
+
+model StudentSavedBlog {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  user      StudentUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blogId    String      @db.Uuid
+  blog      Blog        @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@unique([userId, blogId])
+  @@index([userId])
+  @@index([blogId])
+  @@map("student_saved_blog")
+}
+
+model AdmissionApplication {
+  id     String      @id @default(uuid()) @db.Uuid
+  userId String      @db.Uuid
+  user   StudentUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  surname        String
+  otherNames     String
+  stateOfOrigin  String
+  lga            String
+  homeAddress    String  @db.Text
+  contactAddress String  @db.Text
+  email          String
+  phone          String
+  schoolName     String
+  course         String
+  waecResults    String  @db.Text
+  jambScore      Int?
+  passportUrl    String?
+
+  guardianName         String
+  guardianPhone        String
+  guardianAddress      String @db.Text
+  guardianEmail        String
+  guardianStateOrigin  String
+  guardianLga          String
+  guardianRelationship String
+
+  nextOfKinName         String
+  nextOfKinPhone        String
+  nextOfKinAddress      String @db.Text
+  nextOfKinEmail        String
+  nextOfKinStateOrigin  String
+  nextOfKinLga          String
+  nextOfKinRelationship String
+
+  status      AdmissionProcessingStatus @default(SUBMITTED)
+  adminNotes  String?                   @db.Text
+  submittedAt DateTime                  @default(now())
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([schoolName])
+  @@index([course])
+  @@map("admission_application")
+}
+
+model StudentCourseEnrollment {
+  id       String                 @id @default(uuid()) @db.Uuid
+  userId   String                 @db.Uuid
+  user     StudentUser            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String                 @db.Uuid
+  course   Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status   CourseEnrollmentStatus @default(ENROLLED)
+
+  enrolledAt     DateTime      @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  financeEntry   FinanceEntry? @relation(fields: [financeEntryId], references: [id])
+  financeEntryId String?       @db.Uuid
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
+  @@map("student_course_enrollment")
+}
+
+model MarketplaceListing {
+  id          String                   @id @default(uuid()) @db.Uuid
+  userId      String                   @db.Uuid
+  user        StudentUser              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String                   @db.Text
+  price       Decimal                  @db.Decimal(12, 2)
+  currency    String                   @default("NGN")
+  resourceUrl String?
+  status      MarketplaceListingStatus @default(PENDING_REVIEW)
+  adminNotes  String?                  @db.Text
+  orders      MarketplaceOrder[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([price])
+  @@map("marketplace_listing")
+}
+
+model MarketplaceOrder {
+  id              String                 @id @default(uuid()) @db.Uuid
+  listingId       String                 @db.Uuid
+  listing         MarketplaceListing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId         String                 @db.Uuid
+  buyer           StudentUser            @relation("MarketplaceBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId        String                 @db.Uuid
+  seller          StudentUser            @relation("MarketplaceSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  quantity        Int                    @default(1)
+  priceSnapshot   Decimal                @db.Decimal(12, 2)
+  currency        String                 @default("NGN")
+  status          MarketplaceOrderStatus @default(PENDING)
+  message         String?                @db.Text
+  contactPhone    String?
+  deliveryAddress String?                @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([listingId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("marketplace_order")
+}
+
+model ConsultationBooking {
+  id           String                    @id @default(uuid()) @db.Uuid
+  userId       String?                   @db.Uuid
+  user         StudentUser?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name         String
+  phone        String
+  address      String                    @db.Text
+  email        String
+  courseSchool String
+  waecResults  String                    @db.Text
+  jambScore    Int?
+  status       ConsultationBookingStatus @default(NEW)
+  adminNotes   String?                   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([email])
+  @@map("consultation_booking")
+}
+
+model StudentEmailMessage {
+  id        String       @id @default(uuid()) @db.Uuid
+  studentId String?      @db.Uuid
+  student   StudentUser? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  sentById  String?      @db.Uuid
+  sentBy    Admin?       @relation(fields: [sentById], references: [id], onDelete: SetNull)
+  subject   String
+  body      String       @db.Text
+  provider  String?
+  status    String       @default("SENT")
+  metadata  Json?        @db.Json
+  sentAt    DateTime     @default(now())
+
+  @@index([studentId])
+  @@index([sentById])
+  @@index([sentAt])
+  @@map("student_email_message")
+}
+
+model PaymentTransactionEvent {
+  id        String          @id @default(uuid()) @db.Uuid
+  provider  PaymentProvider @default(SQUAD)
+  reference String?
+  eventType String
+  status    PaymentStatus?
+  payload   Json?           @db.Json
+  headers   Json?           @db.Json
+
+  transactionId String?             @db.Uuid
+  transaction   PaymentTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([reference])
+  @@index([eventType])
+  @@index([status])
+  @@index([transactionId])
+  @@map("payment_transaction_event")
 }
 
 model AppFeatureFlag {

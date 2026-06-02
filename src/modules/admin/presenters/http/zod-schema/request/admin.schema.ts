@@ -1,10 +1,19 @@
 import { z } from 'zod';
 
 const emailSchema = z.string().trim().email();
-const passwordSchema = z.string().min(8);
+const passwordSchema = z.string().min(8, 'Password must be at least 8 characters');
 const nonEmptyString = z.string().trim().min(1);
-const optionalString = z.string().trim().optional();
+const optionalString = z.preprocess((value) => (typeof value === 'string' && value.trim() === '' ? undefined : value), z.string().trim().optional());
 const adminRoleSchema = z.enum(['SUPER_ADMIN', 'EDITOR', 'AUTHOR', 'FINANCE_MANAGER']);
+const booleanish = z.preprocess((value) => {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+    if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  }
+  return value;
+}, z.boolean());
 
 export const createAdminSchema = z.object({
   name: nonEmptyString,
@@ -35,11 +44,11 @@ export const loginAdminSchema = z.object({
 });
 
 export const updateAdminStatusSchema = z.object({
-  isActive: z.boolean(),
+  isActive: booleanish,
 });
 
 export const updateAdminVerificationSchema = z.object({
-  isVerified: z.boolean(),
+  isVerified: booleanish,
 });
 
 export const changePasswordSchema = z

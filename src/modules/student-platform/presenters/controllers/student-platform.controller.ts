@@ -36,7 +36,7 @@ export class AdminStudentPlatformController {
   }
 
   @Put()
-  update(@Req() req: any, @Body(new ZodValidationPipe(updateStudentPlatformSchema)) body: StudentPlatformUpdateDto) {
+  update(@Req() req: any, @Body() body: StudentPlatformUpdateDto) {
     if (!isSuperAdmin(req?.admin?.role)) {
       throw new ForbiddenException('Only a super admin can open or close the Student Profile Economy.');
     }

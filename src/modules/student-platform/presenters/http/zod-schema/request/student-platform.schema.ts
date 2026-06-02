@@ -1,10 +1,24 @@
 import { z } from 'zod';
 
 const optionalText = (max = 160) => z.string().trim().max(max).optional().default('');
+const booleanish = z.preprocess((value) => {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+    if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  }
+
+  return value;
+}, z.boolean());
 
 export const updateStudentPlatformSchema = z.object({
-  isEnabled: z.boolean(),
+  isEnabled: booleanish.optional(),
   launchNotes: z.string().trim().max(2000).optional(),
+  features: z.record(booleanish).optional(),
 });
 
 export const opportunityMatchSchema = z.object({

@@ -7,6 +7,7 @@ export class ZodValidationPipe implements PipeTransform {
 
   transform(value: any, metadata: ArgumentMetadata) {
     const result = this.schema.safeParse(value);
+
     if (!result.success) {
       const formatted = (result.error as ZodError).issues.map((issue) => ({
         path: issue.path.join('.'),

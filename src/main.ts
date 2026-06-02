@@ -9,11 +9,11 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestApplication>(AppModule);
+  const app = await NestFactory.create<NestApplication>(AppModule, { rawBody: true });
   const logger = app.get(LoggerService);
   app.useGlobalFilters(new CatchAllExceptionFilter(logger));
   app.enableCors({
-    origin: ['https://campytech.com', 'https://www.campytech.com', 'https://admin.campytech.com'],
+    origin: ['https://campytech.com', 'https://www.campytech.com', 'https://admin.campytech.com', 'http://localhost:3001', 'http://localhost:5173'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });

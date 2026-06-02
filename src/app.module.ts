@@ -11,6 +11,8 @@ import { SentryModule } from '@sentry/nestjs/setup';
 import { APP_FILTER } from '@nestjs/core';
 import { SentryGlobalFilter } from '@sentry/nestjs/setup';
 import { LoggerModule } from './common/logger';
+import { NotificationModule } from './common/notification';
+import { RestModule } from './common/rest';
 import { AdminModule } from './modules/admin/admin.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { HealthController } from './health.controller';
@@ -18,6 +20,7 @@ import { ScraperModule } from './modules/scraper/scraper.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { CourseModule } from './modules/course/course.module';
 import { PaymentModule } from './modules/payment';
+import { StudentPortalModule } from './modules/student-portal';
 import { StudentPlatformModule } from './modules/student-platform/student-platform.module';
 import { BlockWebDavMiddleware } from './common/middleware/block-autobot.middleware';
 
@@ -37,12 +40,15 @@ import { BlockWebDavMiddleware } from './common/middleware/block-autobot.middlew
         appName: 'campytech-backend',
       }),
     }),
+    RestModule.register({ isGlobal: true }),
+    NotificationModule,
     AdminModule,
     FinanceModule,
     ScraperModule,
     FeedbackModule,
     CourseModule,
     StudentPlatformModule,
+    StudentPortalModule,
     PaymentModule,
   ],
   controllers: [HealthController],

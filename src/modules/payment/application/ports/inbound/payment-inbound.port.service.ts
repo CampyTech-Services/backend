@@ -1,17 +1,45 @@
+import { InitiatePaymentDto, PaymentInitiationResponse, PaymentProviderCode, PaymentWebhookRequest, PaymentWebhookResponse } from '@/modules/payment/domain';
+
+/**
+ * Inbound port for payment-related use-cases.
+ *
+ * Implementations of this abstract service provide the application-level
+ * operations that controllers or other adapters call to perform payment
+ * workflows (starting payments, verifying them, checking status, and
+ * handling provider webhooks).
+ */
 export abstract class PaymentInboundPortService {
   /**
-   *  Initiates a payment process based on the provided payload. The implementation of this method should handle the necessary steps to start a payment transaction, such as validating the payload, interacting with payment gateways, and returning any relevant information needed for the next steps in the payment flow.
-   * @param payload
+   * Initiates a payment using the provided payload.
+   *
+   * Expected to contact a payment provider (or delegate to a provider port),
+   * returning a `PaymentInitiationResponse` which typically includes a
+   * provider reference, status, and any redirect/next-step information.
    */
-  abstract initiatePayment(payload: any): any;
+  abstract initiatePayment(payload: InitiatePaymentDto): Promise<PaymentInitiationResponse>;
 
-  /*** Handles the callback from the payment gateway after a payment attempt. This method should process the callback data, update the payment status accordingly, and perform any necessary actions based on the outcome of the payment (e.g., successful, failed, pending).
-   * @param callbackData
+  /**
+   * Verifies a payment given a provider or internal `reference`.
+   *
+   * Should return the authoritative `PaymentInitiationResponse` after
+   * confirming the transaction with the payment provider or internal records.
    */
-  abstract handlePaymentCallback(callbackData: any): Promise<void>;
+  abstract verifyPayment(reference: string): Promise<PaymentInitiationResponse>;
 
-  /*** Retrieves the current status of a payment transaction using its unique identifier. The implementation should query the relevant data source (e.g., database, payment gateway API) to obtain the latest status of the transaction and return it in a structured format.
-   * @param transactionId
+  /**
+   * Retrieves the latest payment status for the given `reference`.
+   *
+   * This is intended to provide a quick status check (pending/settled/failed)
+   * without performing a full verification flow.
    */
-  abstract getPaymentStatus(transactionId: string): Promise<any>;
+  abstract getPaymentStatus(reference: string): Promise<PaymentInitiationResponse>;
+
+  /**
+   * Handles an incoming webhook payload from a payment provider.
+   *
+   * `provider` indicates which provider sent the webhook. `payload` is the
+   * provider-specific webhook body (excluding the provider field). Implementers
+   * should validate, process, and map the webhook to a `PaymentWebhookResponse`.
+   */
+  abstract handlePaymentWebhook(provider: PaymentProviderCode, payload: Omit<PaymentWebhookRequest, 'provider'>): Promise<PaymentWebhookResponse>;
 }

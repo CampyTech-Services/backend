@@ -3,10 +3,45 @@ import { Prisma } from 'prisma/generated/prisma/client.js';
 import { PrismaService } from 'prisma/prisma.service';
 
 export const STUDENT_PLATFORM_FEATURE_KEY = 'STUDENT_PROFILE_ECONOMY';
+export const STUDENT_MARKETPLACE_FEATURE_KEY = 'STUDENT_MARKETPLACE';
+export const STUDENT_PERSONALIZED_NEWS_FEATURE_KEY = 'STUDENT_PERSONALIZED_NEWS';
+export const STUDENT_ADMISSION_SUPPORT_FEATURE_KEY = 'STUDENT_ADMISSION_SUPPORT';
+export const STUDENT_COURSES_FEATURE_KEY = 'STUDENT_COURSES';
 
 const FEATURE_TITLE = 'Student Profile Economy';
 const FEATURE_DESCRIPTION =
   'CampyTech student operating system for profiles, opportunity matching, admission scoring, credentials, marketplace, ambassadors, and earn-to-learn campaigns.';
+
+const MANAGED_FEATURES = [
+  {
+    key: STUDENT_MARKETPLACE_FEATURE_KEY,
+    id: 'student-marketplace',
+    title: 'Student marketplace',
+    defaultEnabled: true,
+    description: 'Students can list products and resources, while buyers can browse publicly and order after login.',
+  },
+  {
+    key: STUDENT_PERSONALIZED_NEWS_FEATURE_KEY,
+    id: 'personalized-news',
+    title: 'Personalized news',
+    defaultEnabled: true,
+    description: 'Logged-in students see news, opportunities, and scholarships matched to their school and course.',
+  },
+  {
+    key: STUDENT_ADMISSION_SUPPORT_FEATURE_KEY,
+    id: 'admission-support',
+    title: 'Admission support',
+    defaultEnabled: true,
+    description: 'Admission forms, success scoring, consultation prompts, and application tracking.',
+  },
+  {
+    key: STUDENT_COURSES_FEATURE_KEY,
+    id: 'student-courses',
+    title: 'Student courses',
+    defaultEnabled: true,
+    description: 'Students can enroll in paid or free CampyTech courses from their account.',
+  },
+];
 
 const DEFAULT_COMPONENTS = [
   {
@@ -116,8 +151,9 @@ const SAMPLE_OPPORTUNITIES = [
 ];
 
 export interface StudentPlatformUpdateDto {
-  isEnabled: boolean;
+  isEnabled?: boolean;
   launchNotes?: string;
+  features?: Record<string, boolean>;
 }
 
 export interface OpportunityMatchDto {
@@ -141,11 +177,15 @@ export class StudentPlatformService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getPublicStatus() {
-    const flag = await this.findFlag();
+    const flag = await this.findFlag(STUDENT_PLATFORM_FEATURE_KEY);
     const isEnabled = Boolean(flag?.isEnabled);
+    const featureFlags = await this.findManagedFeatureFlags();
 
     if (!isEnabled) {
-      return { enabled: false };
+      return {
+        enabled: false,
+        features: this.toFeatureMap(featureFlags),
+      };
     }
 
     return {
@@ -153,14 +193,19 @@ export class StudentPlatformService {
       key: STUDENT_PLATFORM_FEATURE_KEY,
       title: flag?.title || FEATURE_TITLE,
       description: flag?.description || FEATURE_DESCRIPTION,
-      components: DEFAULT_COMPONENTS,
+      components: DEFAULT_COMPONENTS.map((component) => ({
+        ...component,
+        isEnabled: this.isComponentEnabled(component.id, featureFlags),
+      })),
+      features: this.toFeatureMap(featureFlags),
       enabledAt: flag?.enabledAt ?? undefined,
       updatedAt: flag?.updatedAt ?? undefined,
     };
   }
 
   async getAdminSettings() {
-    const flag = await this.ensureFlag();
+    const flag = await this.ensureFlag(STUDENT_PLATFORM_FEATURE_KEY);
+    const featureFlags = await this.ensureManagedFeatureFlags();
     const metadata = this.readMetadata(flag.metadata);
 
     return {
@@ -172,7 +217,19 @@ export class StudentPlatformService {
       disabledAt: flag.disabledAt ?? undefined,
       updatedAt: flag.updatedAt,
       launchNotes: metadata.launchNotes || '',
-      components: DEFAULT_COMPONENTS,
+      components: DEFAULT_COMPONENTS.map((component) => ({
+        ...component,
+        isEnabled: this.isComponentEnabled(component.id, featureFlags),
+        featureKey: this.getFeatureKeyForComponent(component.id),
+      })),
+      features: MANAGED_FEATURES.map((feature) => {
+        const flag = featureFlags.find((item) => item.key === feature.key);
+        return {
+          ...feature,
+          isEnabled: flag?.isEnabled ?? feature.defaultEnabled,
+          updatedAt: flag?.updatedAt,
+        };
+      }),
       revenueLevers: REVENUE_LEVERS,
       publicPreview: {
         opportunities: SAMPLE_OPPORTUNITIES.length,
@@ -183,11 +240,11 @@ export class StudentPlatformService {
   }
 
   async updateAdminSettings(dto: StudentPlatformUpdateDto, adminId?: string) {
-    if (typeof dto.isEnabled !== 'boolean') {
+    if (dto.isEnabled !== undefined && typeof dto.isEnabled !== 'boolean') {
       throw new BadRequestException('isEnabled must be a boolean');
     }
 
-    const existing = await this.ensureFlag();
+    const existing = await this.ensureFlag(STUDENT_PLATFORM_FEATURE_KEY);
     const now = new Date();
     const metadata = {
       ...this.readMetadata(existing.metadata),
@@ -195,17 +252,22 @@ export class StudentPlatformService {
       components: DEFAULT_COMPONENTS,
       revenueLevers: REVENUE_LEVERS,
     };
+    const nextEnabled = dto.isEnabled ?? existing.isEnabled;
 
     const flag = await this.prisma.appFeatureFlag.update({
       where: { key: STUDENT_PLATFORM_FEATURE_KEY },
       data: {
-        isEnabled: dto.isEnabled,
-        enabledAt: dto.isEnabled ? existing.enabledAt ?? now : existing.enabledAt,
-        disabledAt: dto.isEnabled ? null : now,
+        isEnabled: nextEnabled,
+        enabledAt: nextEnabled ? existing.enabledAt ?? now : existing.enabledAt,
+        disabledAt: nextEnabled ? null : now,
         metadata: metadata as Prisma.InputJsonValue,
         updatedById: adminId || undefined,
       },
     });
+
+    if (dto.features && typeof dto.features === 'object') {
+      await this.updateManagedFeatureFlags(dto.features, adminId);
+    }
 
     return {
       ...(await this.getAdminSettings()),
@@ -216,11 +278,26 @@ export class StudentPlatformService {
     };
   }
 
-  async assertFeatureEnabled(): Promise<void> {
-    const flag = await this.findFlag();
+  async assertFeatureEnabled(featureKey = STUDENT_PLATFORM_FEATURE_KEY): Promise<void> {
+    const platformFlag = await this.findFlag(STUDENT_PLATFORM_FEATURE_KEY);
 
-    if (!flag?.isEnabled) {
+    if (!platformFlag?.isEnabled) {
       throw new ForbiddenException('The Student Profile Economy is not open to public users yet.');
+    }
+
+    if (featureKey === STUDENT_PLATFORM_FEATURE_KEY) {
+      return;
+    }
+
+    const feature = MANAGED_FEATURES.find((item) => item.key === featureKey);
+    const featureFlag = await this.ensureFlag(featureKey, {
+      title: feature?.title || featureKey,
+      description: feature?.description,
+      isEnabled: feature?.defaultEnabled ?? true,
+    });
+
+    if (!featureFlag.isEnabled) {
+      throw new ForbiddenException(`${feature?.title || 'This feature'} is currently disabled.`);
     }
   }
 
@@ -238,14 +315,17 @@ export class StudentPlatformService {
     return ['ADMISSION_REPORT', 'MARKETPLACE', 'FEATURED_OPPORTUNITY', 'SPONSORSHIP'].includes(String(productType || '').toUpperCase());
   }
 
-  private async findFlag() {
+  private async findFlag(key: string) {
     return this.prisma.appFeatureFlag.findUnique({
-      where: { key: STUDENT_PLATFORM_FEATURE_KEY },
+      where: { key },
     });
   }
 
-  private async ensureFlag() {
-    const existing = await this.findFlag();
+  private async ensureFlag(
+    key: string,
+    defaults: { title?: string; description?: string; isEnabled?: boolean } = {},
+  ) {
+    const existing = await this.findFlag(key);
 
     if (existing) {
       return existing;
@@ -253,10 +333,11 @@ export class StudentPlatformService {
 
     return this.prisma.appFeatureFlag.create({
       data: {
-        key: STUDENT_PLATFORM_FEATURE_KEY,
-        title: FEATURE_TITLE,
-        description: FEATURE_DESCRIPTION,
-        isEnabled: false,
+        key,
+        title: defaults.title || FEATURE_TITLE,
+        description: defaults.description || FEATURE_DESCRIPTION,
+        isEnabled: defaults.isEnabled ?? false,
+        enabledAt: defaults.isEnabled ? new Date() : undefined,
         metadata: {
           launchNotes: '',
           components: DEFAULT_COMPONENTS,
@@ -264,6 +345,77 @@ export class StudentPlatformService {
         } as Prisma.InputJsonValue,
       },
     });
+  }
+
+  private async findManagedFeatureFlags() {
+    return this.prisma.appFeatureFlag.findMany({
+      where: { key: { in: MANAGED_FEATURES.map((feature) => feature.key) } },
+    });
+  }
+
+  private async ensureManagedFeatureFlags() {
+    const existing = await this.findManagedFeatureFlags();
+    const existingKeys = new Set(existing.map((flag) => flag.key));
+    const missingFeatures = MANAGED_FEATURES.filter((feature) => !existingKeys.has(feature.key));
+
+    if (missingFeatures.length) {
+      await Promise.all(
+        missingFeatures.map((feature) =>
+          this.ensureFlag(feature.key, {
+            title: feature.title,
+            description: feature.description,
+            isEnabled: feature.defaultEnabled,
+          }),
+        ),
+      );
+
+      return this.findManagedFeatureFlags();
+    }
+
+    return existing;
+  }
+
+  private async updateManagedFeatureFlags(features: Record<string, boolean>, adminId?: string) {
+    const now = new Date();
+    await this.ensureManagedFeatureFlags();
+    const updates = MANAGED_FEATURES.filter((feature) => features[feature.key] !== undefined).map((feature) => {
+      const isEnabled = Boolean(features[feature.key]);
+      return this.prisma.appFeatureFlag.update({
+        where: { key: feature.key },
+        data: {
+          isEnabled,
+          enabledAt: isEnabled ? now : undefined,
+          disabledAt: isEnabled ? null : now,
+          updatedById: adminId || undefined,
+        },
+      });
+    });
+
+    await Promise.all(updates);
+  }
+
+  private getFeatureKeyForComponent(componentId: string): string | undefined {
+    return MANAGED_FEATURES.find((feature) => feature.id === componentId)?.key;
+  }
+
+  private isComponentEnabled(componentId: string, featureFlags: Array<{ key: string; isEnabled: boolean }>): boolean {
+    const featureKey = this.getFeatureKeyForComponent(componentId);
+
+    if (!featureKey) {
+      return true;
+    }
+
+    const feature = MANAGED_FEATURES.find((item) => item.key === featureKey);
+    const flag = featureFlags.find((item) => item.key === featureKey);
+    return flag?.isEnabled ?? feature?.defaultEnabled ?? true;
+  }
+
+  private toFeatureMap(featureFlags: Array<{ key: string; isEnabled: boolean }>): Record<string, boolean> {
+    return MANAGED_FEATURES.reduce<Record<string, boolean>>((features, feature) => {
+      const flag = featureFlags.find((item) => item.key === feature.key);
+      features[feature.key] = flag?.isEnabled ?? feature.defaultEnabled;
+      return features;
+    }, {});
   }
 
   private readMetadata(metadata: unknown): Record<string, any> {

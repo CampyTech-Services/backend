@@ -120,6 +120,7 @@ export class BlogOutboundAdapterRepository implements BlogRepositoryOutputPortSe
   async findPublished(page = 1, limit = 10): Promise<PaginationResult<Blog>> {
     const skip = (page - 1) * limit;
     const where = getPublicPublishedWhere();
+    this.prisma.$transaction([]);
     const [items, total] = await Promise.all([
       this.prisma.blog.findMany({
         where,
