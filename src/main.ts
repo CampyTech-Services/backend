@@ -21,7 +21,8 @@ async function bootstrap() {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.useGlobalPipes(new ValidationPipe({ whitelist: false, transform: true, forbidNonWhitelisted: true }));
   const port = process.env.PORT || 3000;
-  await app.listen(port, '127.0.0.1');
+  const host = process.env.HOST || '127.0.0.1';
+  await app.listen(port, host);
 }
 bootstrap().catch((error) => {
   Sentry.captureException(error);
