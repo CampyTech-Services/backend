@@ -23,6 +23,7 @@ import { PaymentModule } from './modules/payment';
 import { StudentPortalModule } from './modules/student-portal';
 import { StudentPlatformModule } from './modules/student-platform/student-platform.module';
 import { BlockWebDavMiddleware } from './common/middleware/block-autobot.middleware';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   imports: [
@@ -42,11 +43,15 @@ import { BlockWebDavMiddleware } from './common/middleware/block-autobot.middlew
     }),
     RestModule.register({ isGlobal: true }),
     NotificationModule,
+    BullModule.forRoot({
+      connection: { host: process.env.REDIS_HOST, port: parseInt(process.env.REDIS_PORT) },
+    }),
     AdminModule,
     FinanceModule,
     ScraperModule,
     FeedbackModule,
     CourseModule,
+
     StudentPlatformModule,
     StudentPortalModule,
     PaymentModule,

@@ -36,6 +36,7 @@
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
     "@nestjs/bull": "^11.0.4",
+    "@nestjs/bullmq": "^11.0.4",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.3",
     "@nestjs/core": "^11.0.1",
@@ -52,6 +53,7 @@
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
     "bull": "^4.16.5",
+    "bullmq": "^5.78.0",
     "class-transformer": "^0.5.1",
     "cloudinary": "^2.10.0",
     "dotenv": "^17.3.1",
