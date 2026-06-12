@@ -13,7 +13,7 @@ async function bootstrap() {
   const logger = app.get(LoggerService);
   app.useGlobalFilters(new CatchAllExceptionFilter(logger));
   app.enableCors({
-    origin: ['https://campytech.com', 'https://www.campytech.com', 'https://admin.campytech.com'],
+    origin: ['https://www.campytech.com', 'https://admin.campytech.com'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });
