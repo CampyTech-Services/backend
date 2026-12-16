@@ -6,15 +6,16 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
-        "types": ["node", "multer", "jest"],
+    "types": ["node", "multer", "jest"],
     "esModuleInterop": true,
     "target": "ES2021",
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
     "paths": {
-      "@mod/*": ["src/modules/*"],
-      "@/*": ["src/*"]
+      "@mod/*": ["./src/modules/*"],
+      "@/*": ["./src/*"],
+      "prisma/*": ["./src/prisma/*"]
     },
     "incremental": true,
     "skipLibCheck": true,
