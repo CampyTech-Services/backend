@@ -15,7 +15,7 @@
     "paths": {
       "@mod/*": ["./src/modules/*"],
       "@/*": ["./src/*"],
-      "prisma/*": ["./src/prisma/*"]
+      "prisma/*": ["./prisma/*"]
     },
     "incremental": true,
     "skipLibCheck": true,
