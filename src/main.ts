@@ -13,15 +13,15 @@ async function bootstrap() {
   const logger = app.get(LoggerService);
   app.useGlobalFilters(new CatchAllExceptionFilter(logger));
   app.enableCors({
-    origin: ['https://campytech.com', 'https://admin.campytech.com'],
+    origin: ['https://campytech.com', 'https://admin.campytech.com', 'http://localhost:5173', 'http://localhost:3000'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.useGlobalPipes(new ValidationPipe({ whitelist: false, transform: true, forbidNonWhitelisted: true }));
-  const port = process.env.PORT || 3000;
-  const server = await app.listen(port, '127.0.0.1');
+  const port = Number(process.env.PORT ?? 3000);
+  const server = await app.listen(port);
   server.keepAliveTimeout = 72000;
   server.headersTimeout = 75000;
 }
